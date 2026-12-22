@@ -1,5 +1,8 @@
 # Materials Atlas Table Codex — MAT
 
+> **AI assistance disclosure:** This project was built with the assistance of AI coding assistants under the direction and review of Jonathan Powell. AI tools are not authors or copyright holders. See [AI_ASSISTANCE.md](AI_ASSISTANCE.md) and [LICENSE](LICENSE) for details.
+
+
 ## A Structured Atlas of Matter, Materials, States and Transformations
 
 > **Start here:** read the book at `book/index.html` (serve the repo root, e.g.
@@ -284,10 +287,17 @@ The objective is traceable improvement.
 
 These cannot be set from source; documented here so they are not forgotten.
 
-- **Licence:** none selected. An AI must not invent this choice — the repository
-  owner selects and adds the `LICENSE` file.
+- **Licence:** AGPL-3.0-or-later (see `LICENSE`), matching the Aetherius OS estate default.
 - **Suggested GitHub description:** "An extensible scientific atlas of matter, materials, states, transformations, evidence and relationships."
 - **Suggested topics:** `materials-science`, `chemistry`, `physics`,
   `periodic-table`, `scientific-data`, `knowledge-graph`, `open-data`,
   `research`, `materials-informatics`.
 - **Suggested homepage:** the hosted reader or `dist/MAT-ebook.html` once Pages is enabled.
+
+## Licence
+
+First-party code and documentation in this repository are licensed under the
+GNU Affero General Public License, version 3 or any later version
+(`AGPL-3.0-or-later`). See [LICENSE](LICENSE). Third-party components and
+dependencies remain under their own licences. The Aetherius estate multi-licence
+model is described in [Aetherius-OS LICENSING.md](https://github.com/jayprophit/Aetherius-OS/blob/master/LICENSING.md).
