@@ -1,0 +1,36 @@
+# Fork Intake — Materials-Atlas-Table-Codex---MAT
+
+**Generated:** 2026-12-23 · **Assigned forks:** 20 · **Source:** `FORK-ABSORPTION-MAP.json`
+
+> **Routing assignment only.** Upstream code has **not** been imported or adopted. Every entry requires upstream purpose, licence and security review plus tests before any code reuse. No fork secrets/credentials are included.
+
+## Layers
+
+| Layer | Forks |
+|---|---:|
+| `SCIENCE_AND_MATERIALS` | 20 |
+
+## Assigned forks
+
+| Fork | Upstream | Layer | Licence | Role / use | Adoption route |
+|---|---|---|---|---|---|
+| [aiida-core](https://github.com/jayprophit/aiida-core) | [aiida-core](https://github.com/jayprophit/aiida-core) | `SCIENCE_AND_MATERIALS` | NOASSERTION | scientific workflow/provenance engine | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [cantera](https://github.com/jayprophit/cantera) | [cantera](https://github.com/jayprophit/cantera) | `SCIENCE_AND_MATERIALS` | NOASSERTION | chemical kinetics/thermodynamics | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [dolfinx](https://github.com/jayprophit/dolfinx) | [dolfinx](https://github.com/jayprophit/dolfinx) | `SCIENCE_AND_MATERIALS` | LGPL-3.0 | finite-element simulation | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [EnergyPlus](https://github.com/jayprophit/EnergyPlus) | [EnergyPlus](https://github.com/jayprophit/EnergyPlus) | `SCIENCE_AND_MATERIALS` | NOASSERTION | building energy simulation | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [lammps](https://github.com/jayprophit/lammps) | [lammps](https://github.com/jayprophit/lammps) | `SCIENCE_AND_MATERIALS` | GPL-2.0 | molecular dynamics simulation | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [matminer](https://github.com/jayprophit/matminer) | [matminer](https://github.com/jayprophit/matminer) | `SCIENCE_AND_MATERIALS` | NOASSERTION | materials feature/data mining | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [mfem](https://github.com/jayprophit/mfem) | [mfem](https://github.com/jayprophit/mfem) | `SCIENCE_AND_MATERIALS` | BSD-3-Clause | finite-element methods | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [moose](https://github.com/jayprophit/moose) | [moose](https://github.com/jayprophit/moose) | `SCIENCE_AND_MATERIALS` | LGPL-2.1 | scientific/materials/engineering engine or data reference | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [openbabel](https://github.com/jayprophit/openbabel) | [openbabel](https://github.com/jayprophit/openbabel) | `SCIENCE_AND_MATERIALS` | GPL-2.0 | chemical format/conversion toolkit | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [openmm](https://github.com/jayprophit/openmm) | [openmm](https://github.com/jayprophit/openmm) | `SCIENCE_AND_MATERIALS` | null | molecular simulation | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [petsc](https://github.com/jayprophit/petsc) | [petsc](https://github.com/jayprophit/petsc) | `SCIENCE_AND_MATERIALS` | NOASSERTION | scalable numerical solver toolkit | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [PlasmaPy](https://github.com/jayprophit/PlasmaPy) | [PlasmaPy](https://github.com/jayprophit/PlasmaPy) | `SCIENCE_AND_MATERIALS` | BSD-3-Clause | plasma-physics analysis | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [pymatgen](https://github.com/jayprophit/pymatgen) | [pymatgen](https://github.com/jayprophit/pymatgen) | `SCIENCE_AND_MATERIALS` | NOASSERTION | materials/crystal analysis | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [pymatgen-core](https://github.com/jayprophit/pymatgen-core) | [pymatgen-core](https://github.com/jayprophit/pymatgen-core) | `SCIENCE_AND_MATERIALS` | NOASSERTION | scientific/materials/engineering engine or data reference | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [pymeasure](https://github.com/jayprophit/pymeasure) | [pymeasure](https://github.com/jayprophit/pymeasure) | `SCIENCE_AND_MATERIALS` | MIT | scientific/materials/engineering engine or data reference | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [pyscf](https://github.com/jayprophit/pyscf) | [pyscf](https://github.com/jayprophit/pyscf) | `SCIENCE_AND_MATERIALS` | Apache-2.0 | quantum chemistry | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [q-e](https://github.com/jayprophit/q-e) | [q-e](https://github.com/jayprophit/q-e) | `SCIENCE_AND_MATERIALS` | GPL-2.0 | electronic-structure/materials simulation | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [rdkit](https://github.com/jayprophit/rdkit) | [rdkit](https://github.com/jayprophit/rdkit) | `SCIENCE_AND_MATERIALS` | BSD-3-Clause | cheminformatics/molecular descriptors | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [SU2](https://github.com/jayprophit/SU2) | [SU2](https://github.com/jayprophit/SU2) | `SCIENCE_AND_MATERIALS` | NOASSERTION | CFD/multiphysics solver | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
+| [warpx](https://github.com/jayprophit/warpx) | [warpx](https://github.com/jayprophit/warpx) | `SCIENCE_AND_MATERIALS` | NOASSERTION | particle-in-cell plasma simulation | Use as validated calculation/simulation/materials engines and data sources through provenance-aware adapters; do not merge raw scientific code into Genesis. |
