@@ -9,3 +9,4 @@
 - [ ] Link MAT knowledge connector to Genesis/Aetherius platform search/research registry without copying unverified data.
 - [ ] Add independent scientific review/data-licence checks before publication changes.
 - [ ] Add full integration tests for platform connectors; no fabricated measurements.
+- [ ] Apply estate Decentralised Data Policy (`DECENTRALISED_DATA_POLICY.md`): all persistent app/project data on-chain or Nostr; private data encrypted; no central app DB.
