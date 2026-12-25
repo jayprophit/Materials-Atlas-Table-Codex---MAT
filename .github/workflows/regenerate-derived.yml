@@ -1,0 +1,35 @@
+name: regenerate-derived-mat
+on:
+  push:
+    branches: ['engineering/matcalc-2026-12-25']
+permissions:
+  contents: write
+jobs:
+  regenerate:
+    if: ${{ !startsWith(github.event.head_commit.message, '[regen]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: engineering/matcalc-2026-12-25
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Regenerate derived navigation and publication files
+        run: |
+          npm run build:source-navigation
+          npm run build:publication
+      - name: Commit regenerated derived outputs
+        run: |
+          git config user.name "Aetherius CI"
+          git config user.email "ci@example.invalid"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "[regen] Refresh source navigation and publication artifacts"
+            git push origin HEAD:engineering/matcalc-2026-12-25
+          else
+            echo "No derived changes"
+          fi
