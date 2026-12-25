@@ -143,7 +143,7 @@ export function calculate(calculation, inputs) {
       if (!("value" in inputs) || !inputs.fromUnit || !inputs.toUnit) throw new TypeError("unit_convert requires value, fromUnit, toUnit");
       return { ...base, value: convert(inputs.value, inputs.fromUnit, inputs.toUnit), fromUnit: inputs.fromUnit, toUnit: inputs.toUnit };
     }
-    case "cubic_density": return { ...base, ...cubicDensity(inputs) };
+    case "cubic_density": return { ...base, densityKgM3: cubicDensity(inputs) };
     case "mixture_bounds": return { ...base, ...mixtureBounds(inputs) };
     case "gibbs_free_energy": return { ...base, ...gibbsFreeEnergy(inputs) };
     case "stress_strain": return { ...base, ...stressStrain(inputs) };
