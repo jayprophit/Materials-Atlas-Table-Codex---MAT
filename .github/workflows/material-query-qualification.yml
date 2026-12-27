@@ -1,0 +1,18 @@
+name: material-query-qualification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Run material property query tests
+        run: node --test scripts/tests/material-query.test.mjs
+      - name: Query Sodium melting point from authoritative record
+        run: node scripts/material-query.mjs --record MAT:0011 --path state_transition.melting_point
