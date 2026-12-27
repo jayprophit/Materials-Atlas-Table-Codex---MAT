@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Material property query over MAT's authoritative records.
- * Reads records/*/data/properties/*.yaml; never invents properties, units,
+ * Reads record data/properties YAML files; never invents properties, units,
  * uncertainties or review status. Returns provenance with every value.
  */
 import fs from "node:fs";
