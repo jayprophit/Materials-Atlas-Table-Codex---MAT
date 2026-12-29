@@ -4,9 +4,10 @@
 // must use PREDICTED and never rewrite a record's own class.
 // Run: node scripts/mat-query-service.mjs --symbol H --property ionization.first
 //      node scripts/mat-query-service.mjs --search iron --json
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import YAML from "yaml";
+import { getOwnDotted, regularWithin } from "./query-boundary.mjs";
 import {loadReadingComparison} from './mat-reading.mjs';
 import {loadMaterialExample} from './mat-material.mjs';
 import {loadNeutralHydrogen} from './mat-atomic.mjs';
@@ -38,10 +39,11 @@ function recordIndex() {
   for (const dir of readdirSync(recordsDir, { withFileTypes: true })) {
     if (!dir.isDirectory()) continue;
     const structured = join(recordsDir, dir.name, "data", "structured");
-    if (!existsSync(structured)) continue;
+    if (!regularWithin(root, structured, "dir")) continue;
     for (const file of readdirSync(structured)) {
       if (!file.endsWith(".yaml")) continue;
       const rel = `records/${dir.name}/data/structured/${file}`;
+      if (!regularWithin(root, join(root, rel))) continue;
       try {
         const doc = YAML.parse(readFileSync(join(root, rel), "utf8"));
         // Two header layouts exist: flat (mat_id/record_name/symbol) and
@@ -65,13 +67,14 @@ function recordIndex() {
 }
 
 export function findRecord({ symbol, mat_id } = {}) {
-  const wantSym = (symbol || "").toLowerCase();
-  const wantId = (mat_id || "").toUpperCase();
+  const wantSym = typeof symbol === "string" && symbol.length <= 128 ? symbol.toLowerCase() : "";
+  const wantId = typeof mat_id === "string" && mat_id.length <= 128 ? mat_id.toUpperCase() : "";
+  if ((symbol != null && !wantSym) || (mat_id != null && !wantId)) return null;
   if (!wantSym && !wantId) throw new Error("findRecord needs symbol or mat_id");
   const hits = recordIndex().filter(
     (r) =>
-      (wantSym && r.symbol.toLowerCase() === wantSym) ||
-      (wantId && (r.mat_id.toUpperCase() === wantId || r.mat_id.toUpperCase().startsWith(wantId))),
+      (!wantSym || r.symbol.toLowerCase() === wantSym) &&
+      (!wantId || r.mat_id.toUpperCase() === wantId),
   );
   if (hits.length === 0) return null;
   // Prefer the main record file (<dirname>.yaml) over manifests/evaluations.
@@ -81,6 +84,7 @@ export function findRecord({ symbol, mat_id } = {}) {
       const dir = h.path.split("/")[1];
       return file === `${dir}.yaml`;
     }) || hits[0];
+  if (!regularWithin(root, join(root, hit.path))) return null;
   const doc = YAML.parse(readFileSync(join(root, hit.path), "utf8"));
   return { ...hit, doc };
 }
@@ -99,13 +103,8 @@ export function search(text) {
 }
 
 function resolvePath(doc, path) {
-  const parts = path.split(".").filter(Boolean);
-  let node = doc;
-  for (const part of parts) {
-    if (node == null || typeof node !== "object" || !(part in node)) return { found: false };
-    node = node[part];
-  }
-  return { found: true, node };
+  const node = getOwnDotted(doc, path);
+  return node === undefined ? {found:false} : {found:true,node};
 }
 
 export function readProperty(doc, path) {
@@ -118,7 +117,7 @@ export function readProperty(doc, path) {
     return { property: path, found: true, kind: "scalar", value: node, evidence_class: "UNKNOWN" };
   }
   const isMeasurement =
-    "value" in node || "frequency" in node || "minimum" in node || "maximum" in node || "evidence_type" in node;
+    ["value","frequency","minimum","maximum","evidence_type"].some(key => Object.hasOwn(node,key));
   if (!isMeasurement) {
     return {
       property: path,
@@ -128,26 +127,27 @@ export function readProperty(doc, path) {
       evidence_class: "UNKNOWN",
     };
   }
-  const evidence_type = node.evidence_type || null;
+  const own = key => Object.hasOwn(node,key) ? node[key] ?? null : null;
+  const evidence_type = own("evidence_type");
   return {
     property: path,
     found: true,
     kind: "measurement",
     value: Object.hasOwn(node,'value') ? node.value??null : node.frequency??null,
     value_field: Object.hasOwn(node,'value')?'value':Object.hasOwn(node,'frequency')?'frequency':null,
-    minimum: node.minimum ?? null,
-    maximum: node.maximum ?? null,
-    unit: node.unit ?? null,
-    uncertainty: node.uncertainty ?? null,
-    confidence: node.confidence ?? null,
+    minimum: own("minimum"),
+    maximum: own("maximum"),
+    unit: own("unit"),
+    uncertainty: own("uncertainty"),
+    confidence: own("confidence"),
     evidence_type,
     evidence_class: evidence_type ? evidenceClass(evidence_type) : "UNKNOWN",
-    source_id: node.source_id ?? null,
-    source_alias: node.source_alias ?? null,
-    source_locator: node.source_locator ?? null,
-    method: node.method ?? null,
-    conditions: node.conditions ?? null,
-    mechanism: node.mechanism ?? null,
+    source_id: own("source_id"),
+    source_alias: own("source_alias"),
+    source_locator: own("source_locator"),
+    method: own("method"),
+    conditions: own("conditions"),
+    mechanism: own("mechanism"),
   };
 }
 
@@ -177,6 +177,7 @@ export function query({ symbol, mat_id, properties = [] } = {}) {
 export function startServer({ port = 8472, host = "127.0.0.1" } = {}) {
   // Read-only loopback HTTP surface for the Aetherius MAT provider (P10).
   // Binds loopback only; no writes, no query execution beyond record reads.
+  if (!["127.0.0.1","::1"].includes(host) || !Number.isInteger(port) || port < 0 || port > 65535) return Promise.reject(new Error("loopback address and valid port required"));
   return import("node:http").then(({ createServer }) => {
     const server = createServer((req, res) => {
       const send = (status, obj) => {
@@ -185,12 +186,15 @@ export function startServer({ port = 8472, host = "127.0.0.1" } = {}) {
       };
       try {
         if (req.method !== "GET") return send(405, { error: "read-only service" });
+        if ((req.url || "").length > 4096) return send(414,{error:"request target too long"});
         const url = new URL(req.url || "/", "http://localhost");
         if (url.pathname === "/health") {
           return send(200, { ok: true, service: `mat-query-service/${SERVICE_VERSION}` });
         }
         if (url.pathname === "/query") {
           const properties = url.searchParams.getAll("property");
+          if (properties.length > 32 || properties.some(p=>p.length>512)) return send(400,{error:"query exceeds bounds"});
+          if (!url.searchParams.get("symbol") && !url.searchParams.get("mat_id")) return send(400,{error:"record selector required"});
           return send(
             200,
             query({
@@ -208,7 +212,7 @@ export function startServer({ port = 8472, host = "127.0.0.1" } = {}) {
         if (url.pathname === "/atoms") return send(200,{atoms:[loadNeutralHydrogen()]});
         return send(404, { error: "unknown endpoint" });
       } catch (error) {
-        return send(500, { error: String((error && error.message) || error) });
+        return send(500, { error: "query failed" });
       }
     });
     // Warm the record index before accepting traffic so the first

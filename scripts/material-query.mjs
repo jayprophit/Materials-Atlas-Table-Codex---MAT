@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
+import { getOwnDotted, regularWithin } from "./query-boundary.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -25,27 +26,22 @@ function walk(dir, out = []) {
 export function loadPropertyRecords(root = ROOT) {
   const base = path.join(root, "records");
   const files = [];
-  if (fs.existsSync(base)) {
+  if (regularWithin(root, base, "dir")) {
     for (const rec of fs.readdirSync(base, { withFileTypes: true })) {
       if (!rec.isDirectory()) continue;
       const propDir = path.join(base, rec.name, "data", "properties");
-      if (fs.existsSync(propDir)) files.push(...walk(propDir));
+      if (regularWithin(root, propDir, "dir")) files.push(...walk(propDir));
     }
   }
   files.sort();
-  return files.map((file) => {
+  return files.filter(file => regularWithin(root, file)).map((file) => {
     const data = YAML.parse(fs.readFileSync(file, "utf8"));
     return { file: path.relative(root, file).split(path.sep).join("/"), record_id: data?.record_id, registry_id: data?.registry_id, data };
   });
 }
 
 export function getByPath(obj, dotted) {
-  let cur = obj;
-  for (const part of String(dotted).split(".")) {
-    if (cur === null || typeof cur !== "object" || !(part in cur)) return undefined;
-    cur = cur[part];
-  }
-  return cur;
+  return getOwnDotted(obj, dotted);
 }
 
 function provenanceFor(entry, parent) {
@@ -68,11 +64,12 @@ export function queryProperty(recordId, dottedPath, { root = ROOT, entries = nul
     const raw = getByPath(entry.data, dottedPath);
     if (raw === undefined) continue;
     if (raw !== null && typeof raw === "object" && !Array.isArray(raw)) {
-      const hasValue = "value" in raw || "approximate_value" in raw || "typical_value" in raw;
-      if (hasValue) {
-        matches.push({ value: raw.value ?? raw.approximate_value ?? raw.typical_value,
-          unit: raw.unit ?? null, reference_conditions: raw.conditions ?? raw.reference_conditions ?? null,
-          uncertainty: raw.uncertainty ?? null, provenance: provenanceFor(entry, raw) });
+      const valueField = ["value", "approximate_value", "typical_value"].find(key => Object.hasOwn(raw,key));
+      if (valueField) {
+        const own = key => Object.hasOwn(raw,key) ? raw[key] ?? null : null;
+        matches.push({ value: raw[valueField] ?? null, value_field: valueField,
+          unit: own("unit"), reference_conditions: own("conditions") ?? own("reference_conditions"),
+          uncertainty: own("uncertainty"), provenance: provenanceFor(entry, raw) });
       }
     } else {
       matches.push({ value: raw, unit: null, reference_conditions: null, uncertainty: null, provenance: provenanceFor(entry, null) });
@@ -83,11 +80,14 @@ export function queryProperty(recordId, dottedPath, { root = ROOT, entries = nul
 }
 
 export function compareValues(a, b) {
-  if (!a || !b || a.value === null || b.value === null || typeof a.value !== "number" || typeof b.value !== "number") {
+  if (!a || !b || a.value === null || b.value === null || !Number.isFinite(a.value) || !Number.isFinite(b.value)) {
     return { comparable: false, reason: "missing_numeric_value" };
   }
-  if ((a.unit ?? null) !== (b.unit ?? null)) return { comparable: false, reason: "unit_mismatch", unit_a: a.unit ?? null, unit_b: b.unit ?? null };
-  const delta = Number((b.value - a.value).toFixed(12));
+  if (typeof a.unit !== "string" || !a.unit.trim() || typeof b.unit !== "string" || !b.unit.trim()) return { comparable: false, reason: "unit_unspecified" };
+  if (a.unit !== b.unit) return { comparable: false, reason: "unit_mismatch", unit_a: a.unit ?? null, unit_b: b.unit ?? null };
+  const difference = b.value - a.value;
+  if (!Number.isFinite(difference)) return { comparable: false, reason: "numeric_overflow" };
+  const delta = Number(difference.toFixed(12));
   return { comparable: true, unit: a.unit ?? null, value_a: a.value, value_b: b.value, delta,
     note: "Comparison is arithmetic only; reference conditions/uncertainty must be reviewed." };
 }
