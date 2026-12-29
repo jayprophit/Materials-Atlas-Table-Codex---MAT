@@ -1,4 +1,5 @@
 /* MAT Codex reader: routes, TOC, search, studio, galleries, 3D links, offline. */
+import "./offline-policy.js";
 import {
   esc, canonicalId, route, parseRoute, recordOf, laneLabels,
   renderDocument, searchDocuments, snippet,
@@ -1357,7 +1358,12 @@ function initChrome() {
     $("offline-btn").disabled=true;
     try {
       const idx = await getJSON("./offline-index.json", null);
-      if (!idx || !idx.all || !idx.cacheName) throw new Error("no versioned index");
+      const policy = self.MATOfflinePolicy;
+      const indexUrl = new URL("./offline-index.json", location.href).href;
+      const scriptUrl = new URL("./sw.js", location.href).href;
+      if (!idx || typeof idx.cacheName !== 'string' || !/^mat-codex-[a-f0-9]{16}$/.test(idx.cacheName))
+        throw new Error("no versioned index");
+      const manifest = policy.validateIndex(idx, idx.cacheName, scriptUrl);
       if(!('serviceWorker' in navigator))throw new Error('Service worker unavailable');
       let readyTimeout;
       try {
@@ -1366,18 +1372,32 @@ function initChrome() {
         })]);
       } finally { clearTimeout(readyTimeout); }
       const c = await caches.open(idx.cacheName);
+      const installed = await c.match(indexUrl);
+      if (!installed) throw new Error('Installed offline index missing');
+      const bound = policy.validateIndex(await installed.json(),idx.cacheName,scriptUrl);
+      if (bound.all.size !== manifest.all.size || [...manifest.all].some(url=>!bound.all.has(url)))
+        throw new Error('Offline edition changed; reload before saving');
+      const urls = [...bound.all];
       let ok = 0;
       const failedUrls = [];
       let next=0;
       await Promise.all(Array.from({length:6},async()=>{
-        while(next<idx.all.length){const u=idx.all[next++];
-          try { await c.add(new Request(u,{cache:'reload'})); ok++; }
-          catch { failedUrls.push(u); }
-          st.textContent=`Saving for offline reading: ${ok}/${idx.all.length} resources…`;
+        while(next<urls.length){const u=urls[next++];
+          try {
+            const request = new Request(u,{cache:'reload',credentials:'omit'});
+            const existing = await c.match(request);
+            if (!existing || !policy.canStore(existing,location.origin)) {
+              const response = await fetch(request);
+              if (!policy.canStore(response,location.origin)) throw new Error('Not a public resource');
+              await c.put(request,response);
+            }
+            ok++;
+          } catch { failedUrls.push(u); }
+          st.textContent=`Saving for offline reading: ${ok}/${urls.length} resources…`;
         }
       }));
       st.textContent = failedUrls.length
-        ? `Partial save: ${ok}/${idx.all.length} cached (${failedUrls.length} failed).`
+        ? `Partial save: ${ok}/${urls.length} cached (${failedUrls.length} failed).`
         : `Saved · complete book offline (${ok} resources).`;
       if (failedUrls.length) console.warn("offline failures", failedUrls);
     } catch { st.textContent = "Offline save failed in this browser. Keep this page online and try again."; }
