@@ -48,3 +48,61 @@ test('malformed persisted TOC preferences do not prevent reader startup', async 
   await expect(page.locator('#count')).toContainText('119 records');
   await expect(page.locator('details.atlas-record').first()).not.toHaveAttribute('open', '');
 });
+
+test('native keyboard and pointer TOC changes persist across immediate reload even before queued toggle', async ({page}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mat-tour-seen',JSON.stringify({version:1,ts:Date.now()}));
+    // Deterministically model reload winning the race against the native
+    // queued toggle event, without replacing summary's default behavior.
+    (window as any).suppressedTocToggles=0;
+    document.addEventListener('toggle',event=>{
+      if(event.target instanceof HTMLDetailsElement && event.target.closest('#toc')) {
+        (window as any).suppressedTocToggles++;
+        event.stopImmediatePropagation();
+      }
+    },true);
+  });
+  await page.goto('/book/#cover',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#count')).toContainText('119 records');
+  const records=page.locator('#toc details.atlas-record');
+  const first=records.nth(0), second=records.nth(1);
+  const recordSummary=second.locator(':scope > summary');
+  await recordSummary.focus();
+  await page.keyboard.press('Enter');
+  await expect(second).toHaveAttribute('open','');
+  await expect(recordSummary).toBeFocused();
+  const group=second.locator('details.atlas-sub').first();
+  const groupSummary=group.locator(':scope > summary');
+  await groupSummary.focus();
+  await page.keyboard.press('Space');
+  await expect(group).toHaveAttribute('open','');
+  await expect(groupSummary).toBeFocused();
+  // Prove that neither native event reached the storage listener. The
+  // visible subgroup is open while its stored bit remains absent.
+  await expect.poll(()=>page.evaluate(()=>(window as any).suppressedTocToggles)).toBeGreaterThanOrEqual(2);
+  const groupKey='rec-0001-'+(await groupSummary.textContent());
+  expect(await page.evaluate(key=>JSON.parse(localStorage.getItem('mat-toc-open')||'{}')[key],groupKey)).toBeUndefined();
+  // Only the outgoing lifecycle snapshot can persist this keyboard
+  // expansion before reload.
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('#count')).toContainText('119 records');
+  await expect(second).toHaveAttribute('open','');
+  await expect(group).toHaveAttribute('open','');
+
+  await groupSummary.focus();
+  await page.keyboard.press('Enter');
+  await expect(group).not.toHaveAttribute('open','');
+  await expect(groupSummary).toBeFocused();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('#count')).toContainText('119 records');
+  await expect(second).toHaveAttribute('open','');
+  await expect(group).not.toHaveAttribute('open','');
+
+  await first.locator(':scope > summary').click();
+  await expect(first).toHaveAttribute('open','');
+  await expect(second).not.toHaveAttribute('open','');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('#count')).toContainText('119 records');
+  await expect(first).toHaveAttribute('open','');
+  await expect(second).not.toHaveAttribute('open','');
+});

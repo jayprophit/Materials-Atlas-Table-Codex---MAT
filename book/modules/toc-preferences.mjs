@@ -34,5 +34,16 @@ export function createTocPreferences(storage = () => localStorage) {
       else delete open[key];
     }
   };
-  return { open, persist, detailKeys, bindDetail, setDetails };
+  // Native <details> changes its open property synchronously, then dispatches
+  // a queued toggle event. A reload can occur before that event runs.
+  // Capture the live state of every bound detail in one synchronous write
+  // when the page goes into the background or is about to be left.
+  const snapshot = () => {
+    for (const [detail, key] of detailKeys) {
+      if (detail.open) open[key] = true;
+      else delete open[key];
+    }
+    persist();
+  };
+  return { open, persist, detailKeys, bindDetail, setDetails, snapshot };
 }

@@ -94,7 +94,7 @@ function buildTOC(manifest) {
     byId.set(doc.id, doc);
     legacy.push(doc.id);
   }));
-  const { open, persist, detailKeys, bindDetail, setDetails } = createTocPreferences();
+  const { open, persist, detailKeys, bindDetail, setDetails, snapshot } = createTocPreferences();
 
   // Material Atlas Table first: one nested folder per record, with a
   // second level grouped from actual subdirectories (no empty groups).
@@ -212,6 +212,13 @@ function buildTOC(manifest) {
   });
   toc.appendChild(guide);
   $("count").textContent = `${flat.length} chapters · ${elements.length || ""} records`;
+  // Preserve native summary pointer and keyboard behavior. The synchronous
+  // lifecycle snapshot closes the gap between its default action and the
+  // asynchronous toggle event without changing focus or intercepting inputs.
+  window.addEventListener("pagehide", snapshot);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") snapshot();
+  });
 }
 
 /* ---------- chapter view ---------- */

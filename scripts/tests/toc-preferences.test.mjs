@@ -60,3 +60,42 @@ test('malformed, null, array and inaccessible storage fail soft', () => {
   assert.doesNotThrow(() => detail.toggle());
   assert.equal(p.open.guide,true);
 });
+
+test('lifecycle snapshot persists native changes even when queued toggle events never run before reload', () => {
+  const storage = store('{"rec-0000":true,"rec-0001":true,"rec-0001-Data & Properties":true}');
+  const preferences = createTocPreferences(() => storage);
+  const first = new Detail(), second = new Detail(), subgroup = new Detail(), otherGroup = new Detail();
+  preferences.bindDetail(first,'rec-0000');
+  preferences.bindDetail(second,'rec-0001');
+  preferences.bindDetail(subgroup,'rec-0001-Data & Properties');
+  preferences.bindDetail(otherGroup,'rec-0001-Visuals & Diagrams');
+
+  // Model browser default action: open changes now, native toggle is queued.
+  first.open=false;
+  subgroup.open=false;
+  otherGroup.open=true;
+  assert.deepEqual(storage.saved,{"rec-0000":true,"rec-0001":true,"rec-0001-Data & Properties":true});
+  preferences.snapshot(); // pagehide/visibilitychange, before the queued events
+  assert.deepEqual(storage.saved,{"rec-0001":true,"rec-0001-Visuals & Diagrams":true});
+  assert.equal(storage.writes,1);
+  first.toggle(); subgroup.toggle(); otherGroup.toggle();
+  assert.equal(storage.writes,1); // late events cannot resurrect stale entries
+
+  const restored=createTocPreferences(()=>storage);
+  const record=new Detail(), group=new Detail(), closedGroup=new Detail();
+  restored.bindDetail(record,'rec-0001');
+  restored.bindDetail(group,'rec-0001-Visuals & Diagrams');
+  restored.bindDetail(closedGroup,'rec-0001-Data & Properties');
+  assert.equal(record.open,true);
+  assert.equal(group.open,true);
+  assert.equal(closedGroup.open,false);
+});
+
+test('snapshot remains fail-soft when storage is unavailable', () => {
+  const preferences=createTocPreferences(()=>{throw new Error('storage denied');});
+  const group=new Detail();
+  preferences.bindDetail(group,'guide');
+  group.open=true;
+  assert.doesNotThrow(()=>preferences.snapshot());
+  assert.equal(preferences.open.guide,true);
+});
