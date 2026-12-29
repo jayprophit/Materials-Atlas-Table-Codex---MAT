@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {loadData,loadChapter,filterElements,assetURL,MATData,RecordData,Chapter} from './data-loader';
-import {Project,emptyProject,parseProject,STORAGE_KEY} from './drafts';
+import {Project,parseProject,readStoredProject,writeStoredProject,replaceUnreadableProject,mergeProjects} from './drafts';
 import {messages} from './i18n';
 import {PeriodicView} from './components/PeriodicView';
 import {RadialView} from './components/RadialView';
@@ -18,14 +18,37 @@ export default function App(){
  const [frequencyOpen,setFrequencyOpen]=useState(false);
  const [home,setHome]=useState(true),[libraryOpen,setLibraryOpen]=useState(false),[inspectorOpen,setInspectorOpen]=useState(false),[menuOpen,setMenuOpen]=useState(false),[focusReading,setFocusReading]=useState(false);
  const [data,setData]=useState<MATData|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0);
- const [selected,setSelected]=useState<RecordData|null>(null),[chapter,setChapter]=useState<Chapter|null>(null);
+ const [selected,setSelected]=useState<RecordData|null>(null),[loadedChapter,setChapter]=useState<Chapter|null>(null);
+ const chapter=loadedChapter?.id===selected?.id?loadedChapter:null;
  const [loading,setLoading]=useState(false),[chapterError,setChapterError]=useState('');
  const [mode,setMode]=useState<Mode>('write'),[nav,setNav]=useState('tree'),[query,setQuery]=useState(''),[status,setStatus]=useState('all');
- const [project,setProject]=useState<Project>(emptyProject),[ready,setReady]=useState(false),[notice,setNotice]=useState(''),[saveError,setSaveError]=useState('');
+ const [initial]=useState(()=>readStoredProject());
+ const [project,setProjectState]=useState(initial.project),[recovery,setRecovery]=useState(initial.recovery);
+ const [notice,setNotice]=useState(''),[saveError,setSaveError]=useState('');
+ const projectRef=useRef(initial.project),recoveryRef=useRef(initial.recovery),lastSaved=useRef(initial.raw);
  const [format,setFormat]=useState('web'),[exporting,setExporting]=useState(false);
  const search=useRef<HTMLInputElement>(null),fileInput=useRef<HTMLInputElement>(null);
- useEffect(()=>{try{const raw=localStorage.getItem(STORAGE_KEY);if(raw)setProject(parseProject(raw));}catch{setSaveError('Saved project could not be read. Export your work before leaving this page.');}setReady(true)},[]);
- useEffect(()=>{if(!ready)return;try{localStorage.setItem(STORAGE_KEY,JSON.stringify(project));setSaveError('');}catch{setSaveError('Local saving is unavailable. Download a project backup to keep your changes.')}},[project,ready]);
+ // Update the working reference synchronously. A file read that resolves
+ // after another edit must merge against that latest edit, not its old render.
+ const setProject=(update:Project|((current:Project)=>Project))=>{
+  const next=typeof update==='function'?update(projectRef.current):update;
+  projectRef.current=next;setProjectState(next);
+  // Do not silently write over unreadable/unavailable storage, even after
+  // editing or importing a valid in-memory project. Saving stays paused.
+  if(recoveryRef.current)return;
+  try{lastSaved.current=writeStoredProject(next,lastSaved.current);setSaveError('')}
+  catch(e){setSaveError((e instanceof Error?e.message:'Local saving is unavailable.')+' Download a project backup to keep your changes.')}
+ };
+ const recover=()=>{
+  const original=recoveryRef.current;
+  if(original?.kind!=='unreadable')return;
+  if(!window.confirm('Preserve the original unreadable project in recovery storage and replace the saved project with your current working project?'))return;
+  try{
+   lastSaved.current=replaceUnreadableProject(projectRef.current,original.raw);
+   recoveryRef.current=null;setRecovery(null);setSaveError('');
+   setNotice('Local saving resumed. The original unreadable project was preserved in browser recovery storage.');
+  }catch(e){setNotice('Recovery was not completed. The saved project has not been replaced: '+String(e))}
+ };
  useEffect(()=>{let active=true;setError('');setData(null);loadData().then(d=>{if(active){setData(d);setSelected(d.records.find(r=>r.id===d.elements[0].chapterPath)||d.records[0])}}).catch(e=>active&&setError(e.message));return()=>{active=false}},[retry]);
  useEffect(()=>{if(!selected)return;const controller=new AbortController();setChapter(null);setLoading(true);setChapterError('');loadChapter(selected,controller.signal).then(c=>{if(!controller.signal.aborted){setChapter(c);setLoading(false)}}).catch(e=>{if(!controller.signal.aborted){setChapterError(e.message);setLoading(false)}});return()=>controller.abort()},[selected,retry]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();search.current?.focus()}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[]);
@@ -36,21 +59,31 @@ export default function App(){
  const conflict=!!(draft&&chapter&&draft.baseHash!==chapter.bodyHash);
  const select=(r:RecordData)=>{setFrequencyOpen(false);setLibraryOpen(false);setHome(false);setSelected(r);setNotice('')};
  const navigate=(path:string)=>{const r=data?.records.find(r=>r.id===path.split('#')[0]);if(r)select(r);else setNotice('That chapter is not in the publication index.')};
- const edit=(value:string)=>{if(!chapter)return;setProject(p=>({...p,drafts:{...p.drafts,[chapter.id]:{body:value,baseHash:draft?.baseHash||chapter.bodyHash,updated:new Date().toISOString()}}}))};
- const backup=()=>download('MAT-project.json',JSON.stringify(project,null,2),'application/json');
+ const edit=(value:string)=>{if(!chapter||loading)return;setProject(p=>({...p,drafts:{...p.drafts,[chapter.id]:{body:value,baseHash:p.drafts[chapter.id]?.baseHash??chapter.bodyHash,updated:new Date().toISOString()}}}))};
+ const backup=()=>download('MAT-project.json',JSON.stringify(projectRef.current,null,2),'application/json');
  async function exportBook(){
   if(!data)return;setExporting(true);setNotice('Preparing the 118-element working edition…');
   try{const main=data.records.filter(r=>data.elements.some(e=>e.chapterPath===r.id));const chapters:Chapter[]=[];for(const r of main){const c=await loadChapter(r);const d=project.drafts[r.id];if(d&&d.baseHash!==c.bodyHash)throw new Error('Resolve the draft conflict for '+r.title+' before exporting.');chapters.push({...c,body:d?.body??c.body});}exportEPUB(chapters);setNotice('Draft EPUB downloaded. Sources, rights and EPUBCheck review are required before publication.');}catch(e){setNotice(String(e))}finally{setExporting(false)}
  }
- if(error)return <main className="loading"><h1>MAT Studio could not load</h1><p role="alert">{error}</p><button onClick={()=>setRetry(n=>n+1)}>Retry</button></main>;
- if(!data)return <main className="loading" role="status"><h1>MAT Studio</h1><p>Opening the publication catalogue…</p></main>;
+ const recoveryPanel=recovery&&<section className="notice project-recovery" aria-label="Project recovery">
+  {recovery.kind==='unreadable'?<>
+   <p role="alert">The saved project could not be read. The original saved data is unchanged and local saving is paused. New edits and imports remain in memory; download a project backup before leaving.</p>
+   <button onClick={()=>download('MAT-original-saved-project.json',recovery.raw,'application/json')}>Download original saved project</button>
+   <button onClick={recover}>Preserve original and resume local saving</button>
+  </>:<p role="alert">Local project storage could not be read. Saving is paused to protect existing data. Download your working project before reloading.</p>}
+ </section>;
+ // Backups must remain reachable even if the publication data is offline.
+ if(error)return <main className="loading"><h1>MAT Studio could not load</h1><p role="alert">{error}</p><button onClick={()=>setRetry(n=>n+1)}>Retry</button><button onClick={backup}>Download project</button>{notice&&<p role="status">{notice}</p>}{saveError&&<p role="alert">{saveError}</p>}{recoveryPanel}</main>;
+ if(!data)return <main className="loading"><h1>MAT Studio</h1><p role="status">Opening the publication catalogue…</p><button onClick={backup}>Download project</button>{notice&&<p role="status">{notice}</p>}{saveError&&<p role="alert">{saveError}</p>}{recoveryPanel}</main>;
  const t=messages[project.locale];
  return <div className={'workspace theme-'+project.theme+(libraryOpen?' nav-open':'')+(inspectorOpen?' inspector-open':'')+(focusReading?' focus-reading':'')}>
  <a className="skip" href="#chapter">Skip to chapter</a>
- <header className="topbar"><button className="brand" aria-label="MAT home" onClick={()=>{setFrequencyOpen(false);setHome(true)}}><span className="brandmark">M</span><div><strong>MAT <span>STUDIO</span></strong><small>Materials Atlas · Authoring & publishing</small></div></button><div className="top-actions"><button className="burger-button" aria-expanded={menuOpen} aria-label="Open MAT menu" onClick={()=>setMenuOpen(v=>!v)}>☰</button><button onClick={()=>{setFrequencyOpen(false);setHome(true)}}>Home</button><span className="edition">WORKING EDITION</span><button onClick={backup}>Download project</button><button onClick={()=>fileInput.current?.click()}>Open project</button><input ref={fileInput} hidden type="file" accept=".json" onChange={async e=>{const f=e.target.files?.[0];if(!f)return;try{const imported=parseProject(await f.text());const clashes=Object.keys(imported.drafts).filter(k=>project.drafts[k]&&project.drafts[k].body!==imported.drafts[k].body);if(clashes.length)throw new Error('Import conflicts with '+clashes.length+' existing drafts. Your current work was preserved.');setProject(p=>({...imported,drafts:{...p.drafts,...imported.drafts}}));setNotice('Project imported.');}catch(err){setNotice(String(err))}e.target.value=''}}/></div></header>
+ <header className="topbar"><button className="brand" aria-label="MAT home" onClick={()=>{setFrequencyOpen(false);setHome(true)}}><span className="brandmark">M</span><div><strong>MAT <span>STUDIO</span></strong><small>Materials Atlas · Authoring & publishing</small></div></button><div className="top-actions"><button className="burger-button" aria-expanded={menuOpen} aria-label="Open MAT menu" onClick={()=>setMenuOpen(v=>!v)}>☰</button><button onClick={()=>{setFrequencyOpen(false);setHome(true)}}>Home</button><span className="edition">WORKING EDITION</span><button onClick={backup}>Download project</button><button onClick={()=>fileInput.current?.click()}>Open project</button><input ref={fileInput} hidden type="file" accept=".json" onChange={async e=>{const input=e.currentTarget,f=input.files?.[0];if(!f)return;try{const imported=parseProject(await f.text());setProject(mergeProjects(projectRef.current,imported));setNotice('Project imported.');}catch(err){setNotice(String(err))}finally{input.value=''}}}/></div></header>
  {menuOpen&&<nav className="burger-menu" aria-label="MAT menu"><details open><summary>Explore</summary><button onClick={()=>{setFrequencyOpen(false);setHome(true);setMenuOpen(false)}}>Home</button><button onClick={()=>{setMode('preview');navigate('docs/08-back-matter/00-Glossary.md');setMenuOpen(false)}}>Dictionary / glossary</button><button onClick={()=>{setMode('preview');navigate('docs/05-index/02-Property-Index.md');setMenuOpen(false)}}>Property index</button><button onClick={()=>{setMode('preview');navigate('docs/02-data/08-Relationships-and-Knowledge-Graph.md');setMenuOpen(false)}}>Relationships / codex graph</button></details><details><summary>History and alternative models</summary><button onClick={()=>{setMode('preview');navigate('docs/05-index/06-People-and-Intellectual-Lineage.md');setMenuOpen(false)}}>People and intellectual lineage</button><button onClick={()=>{setMode('preview');navigate('docs/07-migration/Historical-Models.md');setMenuOpen(false)}}>Walter Russell and historical models</button><button onClick={()=>{setMode('preview');navigate('docs/07-migration/Frequency-History-Methods-Research.md');setMenuOpen(false)}}>Rife, frequencies and methods research</button></details><details><summary>Accessibility and workflow</summary><button onClick={()=>{setFocusReading(true);setMenuOpen(false)}}>Focus reading</button><button onClick={()=>{setMode('images');setMenuOpen(false)}}>Images and placeholders</button><button onClick={()=>{setMode('data');setMenuOpen(false)}}>Data and citations</button></details></nav>}
- <nav className="workflow" aria-label="Authoring workflow">{(['write','design','data','charts','images','review','preview','export'] as Mode[]).map((m,i)=><button key={m} aria-current={mode===m?'step':undefined} onClick={()=>{setFrequencyOpen(false);setHome(false);setMode(m)}}><span>{String(i+1).padStart(2,'0')}</span>{m==='charts'?'Charts & tables':m==='images'?'Images & placeholders':t[m]}</button>)}<span className="save-state">{saveError?'SAVE UNAVAILABLE':'LOCAL PROJECT'}</span></nav>
- {(notice||saveError)&&<div className="notice" role="status">{saveError||notice}</div>}
+ <nav className="workflow" aria-label="Authoring workflow">{(['write','design','data','charts','images','review','preview','export'] as Mode[]).map((m,i)=><button key={m} aria-current={mode===m?'step':undefined} onClick={()=>{setFrequencyOpen(false);setHome(false);setMode(m)}}><span>{String(i+1).padStart(2,'0')}</span>{m==='charts'?'Charts & tables':m==='images'?'Images & placeholders':t[m]}</button>)}<span className="save-state">{recovery?'SAVE PAUSED':saveError?'SAVE UNAVAILABLE':'LOCAL PROJECT'}</span></nav>
+ {notice&&<div className="notice" role="status">{notice}</div>}
+ {saveError&&<div className="notice" role="alert">{saveError}</div>}
+ {recoveryPanel}
 <div className="reader-navigation"><button className="mobile-toggle" aria-expanded={libraryOpen} onClick={()=>setLibraryOpen(v=>!v)}>Contents & search</button><button className="mobile-toggle" aria-expanded={inspectorOpen} onClick={()=>setInspectorOpen(v=>!v)}>Sources & bookmarks</button><button aria-pressed={focusReading} onClick={()=>setFocusReading(v=>!v)}>Focus reading</button><button onClick={()=>{setMode('preview');navigate('docs/08-back-matter/00-Glossary.md')}}>Dictionary / glossary</button><button onClick={()=>{setMode('preview');navigate('docs/02-data/08-Relationships-and-Knowledge-Graph.md')}}>Related concepts</button><button onClick={()=>{setMode('preview');navigate('docs/05-index/00-Master-Index.md')}}>Codex index</button></div>
  <div className="panels">
  <aside className="library" aria-label="Book navigation"><div className="panel-title">YOUR PUBLICATION <span>{data.elements.length} elements</span></div>
