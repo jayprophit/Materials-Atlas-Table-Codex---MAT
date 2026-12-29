@@ -1,6 +1,7 @@
 /* MAT Reader: Reading memory — positions, history, bookmarks, notes. */
 import { storage } from "./storage.mjs";
 import { prepareReaderBackup, READER_BACKUP_STORES } from "./reader-backup.mjs";
+import { chapterBookmarkMatches } from "./saved-navigation.mjs";
 
 const MAX_HISTORY = 50;
 const MAX_SEARCH_HISTORY = 20;
@@ -82,6 +83,42 @@ export async function getBookmarks() {
 export async function isBookmarked(chapterId, heading) {
   const all = await storage.getAll("bookmarks");
   return all.find(b => b.chapterId === chapterId && b.heading === (heading || null)) || null;
+}
+
+/** Chapter button state understands null-heading and legacy title-heading marks. */
+export async function isChapterBookmarked(chapterId, chapterTitle) {
+  const all = await storage.getAll("bookmarks");
+  return all.some(b=>chapterBookmarkMatches(b,chapterId,chapterTitle));
+}
+
+/** Decide and commit within the same IndexedDB transaction, including across
+ *  tabs. Never remove a separate section bookmark on the same chapter. */
+export async function toggleChapterBookmark(chapterId, chapterTitle, record) {
+  if (typeof chapterId !== "string" || !chapterId) throw new Error("Invalid bookmarked chapter");
+  const db = await storage.openDB();
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction("bookmarks","readwrite");
+    let bookmarked=false, failure;
+    tx.oncomplete=()=>resolve(bookmarked);
+    tx.onabort=()=>reject(failure || tx.error || new Error("Bookmark transaction aborted"));
+    const store=tx.objectStore("bookmarks");
+    const request=store.getAll();
+    request.onsuccess=()=>{
+      try {
+        const matches=request.result.filter(b=>chapterBookmarkMatches(b,chapterId,chapterTitle));
+        bookmarked=matches.length===0;
+        if (bookmarked) {
+          // add() avoids silently overwriting an unrelated ID on collision.
+          store.add({id:uid(),chapterId,heading:null,record:record||null,createdAt:new Date().toISOString()});
+        } else {
+          for (const bookmark of matches) store.delete(bookmark.id);
+        }
+      } catch(error) {
+        failure=error;
+        try {tx.abort();} catch {reject(error);}
+      }
+    };
+  });
 }
 
 /* --- Notes --- */

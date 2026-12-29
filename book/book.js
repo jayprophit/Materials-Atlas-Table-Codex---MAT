@@ -2,6 +2,7 @@
 import "./offline-policy.js";
 import { createTocPreferences } from "./modules/toc-preferences.mjs";
 import { createReaderPreferences, createSuggestionStorage } from "./modules/reader-preferences.mjs";
+import { resolveFavorite } from "./modules/saved-navigation.mjs";
 import { createReadingPositionTracker, scrollPercent, scrollTarget } from "./modules/reading-position.mjs";
 import {
   esc, canonicalId, route, parseRoute, recordOf, laneLabels,
@@ -9,7 +10,7 @@ import {
 } from "./reader-core.mjs";
 import {
   savePosition, getPosition, addToHistory, getHistory, getLastChapter,
-  addBookmark, removeBookmark, getBookmarks, isBookmarked,
+  removeBookmark, getBookmarks, isChapterBookmarked, toggleChapterBookmark,
   addNote, updateNote, deleteNote, getNotes,
   addHighlight, removeHighlight, getHighlights,
   addSearchHistory, getSearchHistory,
@@ -511,6 +512,7 @@ async function showChapter(id, anchor) {
   chapterReady = false;
   requestedAnchor = anchor || "";
   currentId = doc.id;
+  updateBookmarkBtn();
   reportProgress(0);
   goToScrollTop(0);
   markActive();
@@ -606,6 +608,7 @@ function showCover() {
   chapterReady = false;
   requestedAnchor = "";
   currentId = "";
+  updateBookmarkBtn();
   markActive();
   $("content").hidden = true;
   $("cover").hidden = false;
@@ -1659,26 +1662,57 @@ function trackSearch(query) {
 }
 
 /* ---------- bookmarks, highlights, my reading panel ---------- */
+let bookmarkRevision=0;
+const pendingBookmarks=new Set();
+function bookmarkAvailability(button,disabled) {
+  // ARIA-disabled plus the explicit click guard keep keyboard focus on
+  // this control while its IndexedDB operation is pending.
+  button.setAttribute("aria-disabled",String(disabled));
+}
+function showBookmarkState(button,marked,disabled) {
+  button.textContent=marked ? "★ Bookmarked" : "☆ Bookmark";
+  button.classList.toggle("bookmarked",marked);
+  button.setAttribute("aria-pressed",String(marked));
+  button.title=marked ? "Remove this chapter bookmark" : "Bookmark this chapter";
+  bookmarkAvailability(button,disabled);
+}
 async function updateBookmarkBtn() {
-  const btn = $("bookmark-btn");
-  if (!btn || !currentId) return;
-  const bm = await isBookmarked(currentId, null);
-  btn.textContent = bm ? "★ Bookmarked" : "☆ Bookmark";
-  btn.classList.toggle("bookmarked", !!bm);
+  const button=$("bookmark-btn"),id=currentId,revision=++bookmarkRevision;
+  if (!button) return;
+  if (!chapterReady || !id) {
+    showBookmarkState(button,false,true);
+    return;
+  }
+  bookmarkAvailability(button,true);
+  try {
+    const marked=await isChapterBookmarked(id,byId.get(id)?.title);
+    if (revision!==bookmarkRevision || id!==currentId || !chapterReady) return;
+    showBookmarkState(button,marked,pendingBookmarks.has(id));
+  } catch {
+    if (revision!==bookmarkRevision || id!==currentId) return;
+    showBookmarkState(button,false,true);
+    say("Bookmarks are unavailable in this browser.");
+  }
 }
 
 function initBookmarks() {
-  $("bookmark-btn")?.addEventListener("click", async () => {
-    if (!currentId) return;
-    const bm = await isBookmarked(currentId, null);
-    if (bm) {
-      await removeBookmark(bm.id);
-    } else {
-      const doc = byId.get(currentId);
-      await addBookmark(currentId, doc?.title || null, recordOf(currentId)?.number || null);
+  const button=$("bookmark-btn");
+  button?.addEventListener("click",async()=>{
+    const id=currentId;
+    if (!chapterReady || !id || pendingBookmarks.has(id) || button.getAttribute("aria-disabled")==="true") return;
+    const title=byId.get(id)?.title, record=recordOf(id)?.number||null;
+    pendingBookmarks.add(id);
+    bookmarkAvailability(button,true);
+    try {
+      const marked=await toggleChapterBookmark(id,title,record);
+      if (currentId===id && chapterReady) say(marked?"Chapter bookmarked.":"Chapter bookmark removed.");
+      await renderMyReading();
+    } catch {
+      if (currentId===id) say("Could not change this chapter bookmark.");
+    } finally {
+      pendingBookmarks.delete(id);
+      await updateBookmarkBtn();
     }
-    updateBookmarkBtn();
-    renderMyReading();
   });
 }
 
@@ -1780,22 +1814,54 @@ function initDataManagement() {
   });
 }
 
+let readingRenderRevision=0;
 async function renderMyReading() {
+  const revision=++readingRenderRevision;
   try {
-    const bms = await getBookmarks();
+    const [bms,notes,highlights,favs,sh]=await Promise.all([
+      getBookmarks(),getNotes(),getHighlights(),getFavorites(),getSearchHistory()
+    ]);
+    if (revision!==readingRenderRevision) return;
     const bmList = $("bookmarks-list");
-    if (bms.length) {
-      bmList.innerHTML = bms.map((b) =>
-        `<div class="bookmark-entry"><a href="${route(b.chapterId)}"><strong>${esc(b.heading || b.chapterId)}</strong> <span>${esc(b.record || "")}</span></a><button data-bm="${esc(b.id)}" title="Remove">✕</button></div>`
-      ).join("");
-      bmList.querySelectorAll("button[data-bm]").forEach((btn) => {
-        btn.onclick = async () => { await removeBookmark(btn.dataset.bm); renderMyReading(); };
-      });
-    } else {
-      bmList.innerHTML = `<p class="empty-note">No bookmarks yet.</p>`;
+    bmList.replaceChildren();
+    if (!bms.length) {
+      const empty=document.createElement("p");
+      empty.className="empty-note";
+      empty.textContent="No bookmarks yet.";
+      bmList.appendChild(empty);
+    }
+    for (const bookmark of bms) {
+      const row=document.createElement("div");
+      row.className="bookmark-entry";
+      const doc=byId.get(canonicalId(bookmark.chapterId));
+      const destination=document.createElement(doc?"a":"span");
+      if(doc) destination.href=route(doc.id);
+      const title=document.createElement("strong");
+      title.textContent=bookmark.heading || doc?.title || bookmark.chapterId;
+      const record=document.createElement("span");
+      record.textContent=bookmark.record || "";
+      destination.append(title,record);
+      if (!doc) {
+        destination.title="Chapter unavailable in this edition";
+        record.textContent += " · unavailable";
+      }
+      const remove=document.createElement("button");
+      remove.textContent="✕";
+      remove.dataset.bm=bookmark.id;
+      remove.setAttribute("aria-label","Remove saved bookmark");
+      remove.onclick=async()=>{
+        remove.disabled=true;
+        try {
+          await removeBookmark(bookmark.id);
+          await updateBookmarkBtn();
+          await renderMyReading();
+          say("Saved bookmark removed.");
+        } catch {remove.disabled=false;say("Could not remove bookmark.");}
+      };
+      row.append(destination,remove);
+      bmList.appendChild(row);
     }
 
-    const notes = await getNotes();
     const notesList = $("notes-list");
     if (notes.length) {
       notesList.innerHTML = notes.map((n) =>
@@ -1808,7 +1874,7 @@ async function renderMyReading() {
       notesList.innerHTML = `<p class="empty-note">No notes yet.</p>`;
     }
 
-    const excerpts = (await getHighlights()).sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const excerpts = highlights.sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     const highlightList = $("highlights-list");
     highlightList.replaceChildren();
     if (!excerpts.length) {
@@ -1846,20 +1912,39 @@ async function renderMyReading() {
       highlightList.appendChild(row);
     }
 
-    const favs = await getFavorites();
     const favList = $("favorites-list");
-    if (favs.length) {
-      favList.innerHTML = favs.map((f) =>
-        `<div class="favorite-entry"><a href="${route("MAT:" + f.recordNumber)}">MAT:${esc(f.recordNumber)}</a><button data-fav="${esc(f.recordNumber)}" title="Remove">✕</button></div>`
-      ).join("");
-      favList.querySelectorAll("button[data-fav]").forEach((btn) => {
-        btn.onclick = async () => { await removeFavorite(btn.dataset.fav); renderMyReading(); };
-      });
-    } else {
-      favList.innerHTML = `<p class="empty-note">No favorites yet.</p>`;
+    favList.replaceChildren();
+    if (!favs.length) {
+      const empty=document.createElement("p");
+      empty.className="empty-note";
+      empty.textContent="No favorites yet.";
+      favList.appendChild(empty);
+    }
+    for (const favorite of favs) {
+      const row=document.createElement("div");
+      row.className="favorite-entry";
+      const target=resolveFavorite(favorite.recordNumber,elements,id=>byId.has(id));
+      const link=document.createElement(target.chapter?"a":"span");
+      if (target.chapter) link.href=route(target.chapter);
+      else link.title="Record unavailable in this edition";
+      link.textContent=(target.name ? target.label+" · "+target.name : target.label)+(target.chapter?"":" · unavailable");
+      const remove=document.createElement("button");
+      remove.textContent="✕";
+      remove.dataset.fav=String(favorite.recordNumber);
+      remove.setAttribute("aria-label","Remove favorite");
+      remove.onclick=async()=>{
+        remove.disabled=true;
+        try {
+          // Retain the original IndexedDB key type (legacy numeric IDs).
+          await removeFavorite(favorite.recordNumber);
+          await renderMyReading();
+          say("Favorite removed.");
+        } catch {remove.disabled=false;say("Could not remove favorite.");}
+      };
+      row.append(link,remove);
+      favList.appendChild(row);
     }
 
-    const sh = await getSearchHistory();
     const shList = $("search-history-list");
     if (sh.length) {
       shList.innerHTML = sh.map((s) =>
