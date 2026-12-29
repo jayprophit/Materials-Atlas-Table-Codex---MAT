@@ -1,6 +1,7 @@
 /* MAT Codex reader: routes, TOC, search, studio, galleries, 3D links, offline. */
 import "./offline-policy.js";
 import { createTocPreferences } from "./modules/toc-preferences.mjs";
+import { createReaderPreferences, createSuggestionStorage } from "./modules/reader-preferences.mjs";
 import { createReadingPositionTracker, scrollPercent, scrollTarget } from "./modules/reading-position.mjs";
 import {
   esc, canonicalId, route, parseRoute, recordOf, laneLabels,
@@ -25,6 +26,11 @@ const GUIDE = ["Start here", "Front matter", "Foundations", "Data", "Methodology
 const ATLAS = "Material Atlas Table";
 const statusEl = $("book-status");
 const say = (t) => { if (statusEl) statusEl.textContent = t; };
+const preferences = createReaderPreferences();
+const suggestions = createSuggestionStorage();
+const savePreference = (key,value) => {
+  if (!preferences.set(key,value)) say("Setting applies in this page only; browser storage is unavailable.");
+};
 
 let flat = [], byId = new Map(), legacy = [];
 let searchDocs = [], searchById = new Map(), related = [];
@@ -344,24 +350,46 @@ function fillSupplement(doc) {
       <ul id="sugg-list"></ul></details>`;
     s.innerHTML = html;
     sup.appendChild(s);
-    const key = "mat-suggestions-v2";
     const renderSugg = () => {
-      const all = JSON.parse(localStorage.getItem(key) || "{}");
-      $("sugg-list").innerHTML = (all[doc.id] || []).map((t) => `<li>${esc(t)}</li>`).join("");
+      const saved = suggestions.read();
+      $("sugg-list").replaceChildren();
+      $("sugg-save").disabled = !saved.ok;
+      $("sugg-copy").disabled = !saved.ok && saved.raw===null;
+      if (!saved.ok) {
+        const notice = document.createElement("li");
+        notice.textContent = saved.raw===null
+          ? "Browser suggestions are unavailable; your chapter remains readable."
+          : "Saved suggestions could not be read. The original has not been changed; Copy all can recover the raw text.";
+        $("sugg-list").appendChild(notice);
+        return;
+      }
+      for (const text of saved.data[doc.id] || []) {
+        const item = document.createElement("li");
+        item.textContent = text;
+        $("sugg-list").appendChild(item);
+      }
     };
     renderSugg();
     $("sugg-save").onclick = () => {
       const t = $("sugg").value.trim();
       if (!t) return;
-      const all = JSON.parse(localStorage.getItem(key) || "{}");
-      (all[doc.id] ??= []).push(`${new Date().toISOString().slice(0, 10)}: ${t}`);
-      localStorage.setItem(key, JSON.stringify(all));
+      if (!suggestions.append(doc.id, `${new Date().toISOString().slice(0, 10)}: ${t}`)) {
+        say("Suggestion was not saved. Your text is still in the input.");
+        renderSugg();
+        return;
+      }
       $("sugg").value = "";
       renderSugg();
+      say("Suggestion saved in this browser.");
     };
     $("sugg-copy").onclick = async () => {
-      const all = JSON.parse(localStorage.getItem(key) || "{}");
-      await navigator.clipboard.writeText(JSON.stringify(all, null, 2)).catch(() => {});
+      const saved = suggestions.read();
+      const text = saved.ok ? JSON.stringify(saved.data,null,2) : saved.raw;
+      try {
+        if (text===null || !navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+        await navigator.clipboard.writeText(text);
+        say("Suggestions copied.");
+      } catch { say("Could not copy suggestions; nothing was deleted."); }
     };
   }
 }
@@ -609,12 +637,11 @@ function initSearch() {
 function initStudio() {
   const voiceSel = $("voice"), rateSel = $("rate"), langSel = $("lang");
   if (!voiceSel || !rateSel || !langSel) return;
-  voiceSel.value = localStorage.getItem("mat-voice") || "";
-  rateSel.value = localStorage.getItem("mat-rate") || "1";
-  langSel.value = localStorage.getItem("mat-lang") || "";
-  voiceSel.onchange = () => localStorage.setItem("mat-voice", voiceSel.value);
-  rateSel.onchange = () => localStorage.setItem("mat-rate", rateSel.value);
-  langSel.onchange = () => localStorage.setItem("mat-lang", langSel.value);
+  rateSel.value = preferences.get("mat-rate");
+  langSel.value = preferences.get("mat-lang");
+  voiceSel.onchange = () => savePreference("mat-voice", voiceSel.value);
+  rateSel.onchange = () => savePreference("mat-rate", rateSel.value);
+  langSel.onchange = () => savePreference("mat-lang", langSel.value);
   function pickVoices() {
     if (!("speechSynthesis" in window)) {
       $("speak-btn").disabled = true;
@@ -625,14 +652,20 @@ function initStudio() {
     voiceSel.innerHTML = vs.map((v) =>
       `<option value="${esc(v.voiceURI)}">${esc(v.lang + " — " + v.name)}${v.default ? " ★" : ""}</option>`).join("") ||
       `<option value="">(no voices installed)</option>`;
-    const saved = localStorage.getItem("mat-voice");
+    const saved = preferences.get("mat-voice");
     if (saved && [...voiceSel.options].some((o) => o.value === saved)) voiceSel.value = saved;
+    else if (vs.find(v=>v.default)) voiceSel.value = vs.find(v=>v.default).voiceURI;
     voiceSel.title = `${vs.length} voices across ${new Set(vs.map((v) => v.lang)).size} languages`;
   }
   if ("speechSynthesis" in window) {
     pickVoices();
     speechSynthesis.onvoiceschanged = pickVoices;
   } else pickVoices();
+  window.addEventListener("mat-preferences-reset", () => {
+    rateSel.value = preferences.get("mat-rate");
+    langSel.value = preferences.get("mat-lang");
+    pickVoices();
+  });
   $("speak-btn")?.addEventListener("click", () => {
     if (!("speechSynthesis" in window)) return;
     speechSynthesis.cancel();
@@ -1007,19 +1040,42 @@ function initAtlas() {
 }
 
 /* ---------- reading modes: Codex, Book, Focus ---------- */
-function tryGet(k, fallback) { try { return localStorage.getItem(k) || fallback; } catch { return fallback; } }
 function initReadingModes() {
-  const modeBar = document.querySelector(".mode-bar");
-  if (!modeBar) return;
+  const modeBar = document.querySelector(".mode-bar"), exit = $("focus-exit-btn");
+  if (!modeBar || !exit) return;
   const btns = modeBar.querySelectorAll("button[data-mode]");
-  function setMode(mode) {
+  let previousMode = "codex";
+  function setMode(mode,{persist=true,moveFocus=false}={}) {
+    if (!["codex","book","focus"].includes(mode)) mode="codex";
+    if (mode !== "focus") previousMode=mode;
     document.body.classList.remove("mode-codex", "mode-book", "mode-focus");
     document.body.classList.add("mode-" + mode);
-    btns.forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
-    try { localStorage.setItem("mat-mode", mode); } catch {}
+    btns.forEach((b) => {
+      b.classList.toggle("active", b.dataset.mode === mode);
+      b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
+    });
+    exit.hidden = mode !== "focus";
+    $("toc-toggle").hidden = mode === "focus";
+    if (persist) savePreference("mat-mode", mode);
+    if (moveFocus) {
+      if (mode==="focus") exit.focus({preventScroll:true});
+      else if (chapterReady) modeBar.querySelector('button[data-mode="'+mode+'"]')?.focus({preventScroll:true});
+      else $("reader").focus({preventScroll:true});
+    }
   }
-  btns.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
-  setMode(tryGet("mat-mode", "codex"));
+  function exitFocus() { setMode(previousMode,{moveFocus:true}); }
+  btns.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode,{moveFocus:b.dataset.mode==="focus"})));
+  exit.addEventListener("click",exitFocus);
+  document.addEventListener("keydown",event=>{
+    if (event.key==="Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]") &&
+        !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||"") &&
+        document.body.classList.contains("mode-focus")) {
+      event.preventDefault();
+      exitFocus();
+    }
+  });
+  setMode(preferences.get("mat-mode"),{persist:false});
+  window.addEventListener("mat-preferences-reset",()=>setMode(preferences.get("mat-mode"),{persist:false}));
 }
 
 /* ---------- read-selection TTS ---------- */
@@ -1038,8 +1094,8 @@ function initReadSelection() {
     const text = sel?.toString().trim();
     if (!text) return;
     const utter = new SpeechSynthesisUtterance(text);
-    utter.rate = parseFloat(tryGet("mat-rate", "1"));
-    const voiceName = tryGet("mat-voice", "");
+    utter.rate = parseFloat(preferences.get("mat-rate"));
+    const voiceName = preferences.get("mat-voice");
     if (voiceName) { const v = speechSynthesis.getVoices().find((v) => v.name === voiceName); if (v) utter.voice = v; }
     utter.onstart = () => { status.textContent = "Reading selection…"; };
     utter.onend = () => { status.textContent = ""; };
@@ -1359,7 +1415,7 @@ function initChrome() {
   });
   const toggle = $("toc-toggle"), scrim = $("scrim");
   const narrow=window.matchMedia('(max-width:850px)');
-  const savedDesktopOpen=()=>localStorage.getItem('mat-sidebar-open')!=='false';
+  const savedDesktopOpen=()=>preferences.get('mat-sidebar-open')==='true';
   const setToc = (open,{persist=true}={}) => {
       document.body.classList.toggle("toc-open", open);
       document.body.classList.toggle('sidebar-closed',!narrow.matches&&!open);
@@ -1369,7 +1425,7 @@ function initChrome() {
       if(scrim)scrim.hidden = !narrow.matches||!open;
       $('sidebar').inert=!open;
       if(!open&&$('sidebar').contains(document.activeElement))toggle?.focus();
-      if(persist&&!narrow.matches)localStorage.setItem('mat-sidebar-open',String(open));
+      if(persist&&!narrow.matches)savePreference('mat-sidebar-open',String(open));
     };
   narrow.addEventListener('change',event=>setToc(event.matches?false:savedDesktopOpen(),{persist:false}));
   setToc(narrow.matches?false:savedDesktopOpen(),{persist:false});
@@ -1390,7 +1446,10 @@ function initChrome() {
   };
   document.addEventListener("keydown", (e) => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
-    if (e.key === "Escape") { setToc(false); const d = $("periodic-dialog"); if (d?.open) d.close(); }
+    if (e.key === "Escape") {
+      if (!document.body.classList.contains("mode-focus")) setToc(false);
+      const d = $("periodic-dialog"); if (d?.open) d.close();
+    }
     if (typing) return;
     if (e.key === "/" && document.activeElement !== $("search")) { e.preventDefault(); if(narrow.matches)setToc(true); $("search")?.focus(); }
     if(document.querySelector('dialog[open]'))return;
@@ -1399,7 +1458,7 @@ function initChrome() {
   });
   // Theme + font size (persisted).
   const applyTheme = () => {
-    const light = localStorage.getItem("mat-theme") !== "dark";
+    const light = preferences.get("mat-theme") !== "dark";
     document.body.classList.toggle("light", light);
     if ($("theme-btn")) {
       $("theme-btn").textContent = light ? "Dark theme" : "Light theme";
@@ -1408,14 +1467,20 @@ function initChrome() {
   };
   applyTheme();
   $("theme-btn")?.addEventListener("click", () => {
-    localStorage.setItem("mat-theme", document.body.classList.contains("light") ? "dark" : "light");
+    savePreference("mat-theme", document.body.classList.contains("light") ? "dark" : "light");
     applyTheme();
   });
-  let fs = +(localStorage.getItem("mat-fs") || 17);
+  let fs = Number(preferences.get("mat-fs"));
   const applyFs = () => document.body.style.setProperty("--font-size", fs + "px");
   applyFs();
-  $("font-inc")?.addEventListener("click", () => { fs = Math.min(fs + 1, 21); localStorage.setItem("mat-fs", fs); applyFs(); });
-  $("font-dec")?.addEventListener("click", () => { fs = Math.max(fs - 1, 14); localStorage.setItem("mat-fs", fs); applyFs(); });
+  $("font-inc")?.addEventListener("click", () => { fs = Math.min(fs + 1, 21); savePreference("mat-fs", String(fs)); applyFs(); });
+  $("font-dec")?.addEventListener("click", () => { fs = Math.max(fs - 1, 14); savePreference("mat-fs", String(fs)); applyFs(); });
+  window.addEventListener("mat-preferences-reset", () => {
+    applyTheme();
+    fs=Number(preferences.get("mat-fs"));
+    applyFs();
+    if (!narrow.matches) setToc(savedDesktopOpen(),{persist:false});
+  });
   // Offline snapshot: the generated index lists every local resource so a
   // complete save caches chapters, figures, scenes and libraries — and says so honestly.
   $("offline-btn")?.addEventListener("click", async () => {
@@ -1696,9 +1761,13 @@ function initDataManagement() {
     alert("Cache cleared.");
   });
   $("clear-prefs-btn")?.addEventListener("click", async () => {
-    if (!confirm("Reset reading preferences (theme, font size)?")) return;
-    await clearReadingPreferences();
-    alert("Preferences reset. Reload to apply.");
+    if (!confirm("Reset theme, font size, reading mode, desktop sidebar and speech/translation preferences? Your saved reading data and suggestions will be kept.")) return;
+    let stored=true;
+    try { await clearReadingPreferences(); } catch { stored=false; }
+    const failed=preferences.reset();
+    window.dispatchEvent(new Event("mat-preferences-reset"));
+    if (!failed.length && stored) alert("Reading preferences reset.");
+    else alert("Reading controls reset for this page, but some browser preferences could not be cleared. Saved reading data was not deleted.");
   });
   $("delete-all-btn")?.addEventListener("click", async () => {
     if (!confirm("DELETE ALL saved data? This cannot be undone.")) return;
