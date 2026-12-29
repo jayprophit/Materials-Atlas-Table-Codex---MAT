@@ -1,6 +1,7 @@
 /* MAT Codex reader: routes, TOC, search, studio, galleries, 3D links, offline. */
 import "./offline-policy.js";
 import { createTocPreferences } from "./modules/toc-preferences.mjs";
+import { createReadingPositionTracker, scrollPercent, scrollTarget } from "./modules/reading-position.mjs";
 import {
   esc, canonicalId, route, parseRoute, recordOf, laneLabels,
   renderDocument, searchDocuments, snippet,
@@ -30,6 +31,32 @@ let searchDocs = [], searchById = new Map(), related = [];
 let visuals = [], elements = [], identities = {}, periodic = { cells: [] }, russellData = {}, combinedData = {};
 let currentId = "";
 let chapterRequest=0;
+let chapterReady=false;
+let requestedAnchor="";
+let routeRevision=0;
+const readingPosition = createReadingPositionTracker({save: savePosition});
+const scrollElement = () => document.scrollingElement || document.documentElement;
+const reportProgress = percent => { $("progress").style.width = percent + "%"; };
+const goToScrollTop = top => window.scrollTo({top, left: 0, behavior: "instant"});
+function leaveReadingPosition() {
+  // Capture the departing viewport even when a native scroll event is
+  // queued but has not yet been delivered.
+  if (chapterReady) readingPosition.observe(scrollElement());
+  void readingPosition.leave().catch(() => {});
+}
+function focusAnchor(anchor) {
+  const target = anchor && document.getElementById(anchor);
+  const page = $("page");
+  if (!target || !page.contains(target)) return false;
+  // Generated chapter headings may live inside collapsed sections.
+  // Open ancestor details first so deep links and keyboard focus are visible.
+  for (let parent = target.parentElement; parent && parent !== page; parent = parent.parentElement) {
+    if (parent.matches("details")) parent.open = true;
+  }
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:"start", behavior:"instant"});
+  return true;
+}
 
 /* ---------- data ---------- */
 async function getJSON(path, fallback) {
@@ -434,7 +461,6 @@ function fillPagers(doc) {
   eset(pe, k - 1, "Previous element");
   eset(ne, k + 1, "Next element");
   document.querySelector(".element-pager").hidden = k < 0;
-  $("progress").style.width = `${((i + 1) / flat.length) * 100}%`;
 }
 function typeset() {
   try {
@@ -445,8 +471,13 @@ function typeset() {
 async function showChapter(id, anchor) {
   const doc = byId.get(canonicalId(id));
   if (!doc) { location.hash = "#cover"; return; }
+  leaveReadingPosition();
   const request=++chapterRequest;
+  chapterReady = false;
+  requestedAnchor = anchor || "";
   currentId = doc.id;
+  reportProgress(0);
+  goToScrollTop(0);
   markActive();
   $("cover").hidden = true;
   $("content").hidden = false;
@@ -461,6 +492,8 @@ async function showChapter(id, anchor) {
   const page = $("page");
   page.setAttribute("aria-busy", "true");
   page.innerHTML = "<p>Loading…</p>";
+  $("jump").innerHTML = '<option value="">On this page</option>';
+  let loaded = false;
   try {
     const res = await fetch(doc.path);
     if (!res.ok) throw new Error(res.status);
@@ -477,8 +510,16 @@ async function showChapter(id, anchor) {
       op.textContent = `${"–".repeat(Math.max(0, o.level - 1))} ${o.text.slice(0, 70)}`;
       jump.appendChild(op);
     });
-    jump.onchange = () => { if (jump.value) document.getElementById(jump.value)?.scrollIntoView(); jump.value = ""; };
+    jump.onchange = () => {
+      if (jump.value) {
+        const destination = route(doc.id, jump.value);
+        if (location.hash === destination) focusAnchor(jump.value);
+        else location.hash = destination;
+      }
+      jump.value = "";
+    };
     fillSummary(doc, outline);
+    loaded = true;
   } catch {
     if(request!==chapterRequest)return;
     page.innerHTML = "<p><em>Could not load this chapter. Is the preview server running?</em></p>";
@@ -493,37 +534,62 @@ async function showChapter(id, anchor) {
   renderDiscoveryLinks(doc);
   document.title = `${doc.title} — MAT Codex`;
   typeset();
+  if (!loaded) {
+    say(`Could not open ${doc.title}`);
+    return;
+  }
   say(`Opened ${doc.title}`);
-  if (anchor) setTimeout(() => document.getElementById(anchor)?.scrollIntoView(), 60);
-  else $("reader").focus({ preventScroll: true });
-  /* Reading memory: record history + restore position */
+  chapterReady = true;
+  // The reader scrolls the document, not the unconstrained #reader element.
+  // A new chapter starts at its beginning unless an explicit section exists.
+  goToScrollTop(0);
+  if (!requestedAnchor || !focusAnchor(requestedAnchor)) $("reader").focus({ preventScroll: true });
+  readingPosition.enter(doc.id, scrollElement());
+  reportProgress(scrollPercent(scrollElement()) ?? 0);
+  /* Reading memory: record history + restore position. An explicit section,
+     a newer route or user scrolling always wins over delayed storage. */
   addToHistory(doc.id, doc.title, recordOf(doc.id)?.number || null).catch(() => {});
   updateBookmarkBtn();
-  getPosition(doc.id).then((pos) => {
-    if(request!==chapterRequest)return;
-    if (pos && pos.scrollPct > 5) {
-      const reader = $("reader");
-      const h = reader.scrollHeight - reader.clientHeight;
-      if (h > 0) reader.scrollTop = Math.round(h * (pos.scrollPct / 100));
-    }
-  }).catch(() => {});
+  if (!requestedAnchor) {
+    const revision = routeRevision;
+    const initialTop = scrollElement().scrollTop;
+    getPosition(doc.id).then((pos) => {
+      const scroller = scrollElement();
+      if (request !== chapterRequest || revision !== routeRevision || requestedAnchor ||
+          readingPosition.hasChanged() || Math.abs(scroller.scrollTop - initialTop) > 1) return;
+      if (pos && Number.isFinite(pos.scrollPct)) {
+        goToScrollTop(scrollTarget(scroller, pos.scrollPct));
+        readingPosition.rebase(scroller);
+        reportProgress(scrollPercent(scroller) ?? 0);
+      }
+    }).catch(() => {});
+  }
 }
 function showCover() {
+  leaveReadingPosition();
   chapterRequest++;
+  chapterReady = false;
+  requestedAnchor = "";
   currentId = "";
   markActive();
   $("content").hidden = true;
   $("cover").hidden = false;
   document.title = "MAT Codex — Materials Atlas Table";
-  $("progress").style.width = "0%";
+  reportProgress(0);
+  goToScrollTop(0);
   renderCoverHistory();
   renderMyReading();
 }
 function routeFromHash() {
+  routeRevision++;
   const r = parseRoute(location.hash, legacy);
   if (!r || !r.id) { showCover(); return; }
   if (r.id !== currentId) showChapter(r.id, r.anchor);
-  else if (r.anchor) document.getElementById(r.anchor)?.scrollIntoView();
+  else {
+    requestedAnchor = r.anchor || "";
+    // A hash change during loading is applied when that chapter renders.
+    if (chapterReady && requestedAnchor) focusAnchor(requestedAnchor);
+  }
 }
 
 /* ---------- search ---------- */
@@ -1402,29 +1468,21 @@ function initChrome() {
 }
 
 /* ---------- reading memory: scroll position save ---------- */
-let scrollSaveTimer = null;
-let scrollProgressEl = null;
 function initScrollSave() {
-  scrollProgressEl = $("progress");
-  const reader = $("reader");
-  if (!reader) return;
-  reader.addEventListener("scroll", () => {
-    /* Progress bar */
-    if (scrollProgressEl) {
-      const h = reader.scrollHeight - reader.clientHeight;
-      const pct = h > 0 ? Math.round((reader.scrollTop / h) * 100) : 0;
-      scrollProgressEl.style.width = pct + "%";
-    }
-    /* Save position */
-    if (!currentId) return;
-    clearTimeout(scrollSaveTimer);
-    scrollSaveTimer = setTimeout(() => {
-      const h = reader.scrollHeight - reader.clientHeight;
-      if (h > 10) {
-        const pct = Math.round((reader.scrollTop / h) * 100);
-        savePosition(currentId, pct).catch(() => {});
-      }
-    }, 800);
+  // Preserve the active SPA chapter when activating the keyboard skip link.
+  document.querySelector(".skip-link")?.addEventListener("click", event => {
+    event.preventDefault();
+    $("reader").focus({preventScroll:true});
+  });
+  window.addEventListener("scroll", () => {
+    reportProgress(readingPosition.observe(scrollElement()));
+  }, {passive:true});
+  // Flush the captured chapter/percentage on tab backgrounding and page
+  // exit; IndexedDB completion at process shutdown remains best effort.
+  const flush = () => { void readingPosition.flush().catch(() => {}); };
+  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flush();
   });
 }
 
