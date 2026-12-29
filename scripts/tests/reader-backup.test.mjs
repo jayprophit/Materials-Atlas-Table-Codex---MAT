@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prepareReaderBackup } from '../../book/modules/reader-backup.mjs';
-import { importReaderData } from '../../book/modules/reading-memory.mjs';
+import { prepareReaderBackup, READER_BACKUP_STORES } from '../../book/modules/reader-backup.mjs';
+import { importReaderData, exportReaderData } from '../../book/modules/reading-memory.mjs';
 import { storage } from '../../book/modules/storage.mjs';
 
 const now = '2026-12-29T20:00:00.000Z';
@@ -44,4 +44,46 @@ test('empty compatibility backup does not clear data; quoted values are retained
   assert.deepEqual(prepareReaderBackup('{"version":1,"bookmarks":[],"notes":[]}'),[]);
   const id = 'quote" data-probe="literal';
   assert.equal(prepareReaderBackup(JSON.stringify({version:1,bookmarks:[{...bookmark,id}]}))[0].records[0].id,id);
+});
+
+const highlight={id:'h1',chapterId:'README.md',text:'Saved <excerpt>',range:{anchor:'guide'},color:'#f0d887',createdAt:now};
+const history={id:'v1',chapterId:'README.md',title:'Guide',record:null,openedAt:now};
+const searchHistory={id:'s1',query:'Saved search',timestamp:now};
+
+test('export reads all durable reader stores in one snapshot and preserves previously omitted data',async()=>{
+  const original=storage.getAllMany;
+  let reads=0;
+  const added={highlights:[highlight],history:[history],searchHistory:[searchHistory]};
+  storage.getAllMany=async names=>{
+    reads++;
+    assert.deepEqual(names,READER_BACKUP_STORES);
+    assert.equal(names.length,8);
+    assert.ok(!names.includes('translations')&&!names.includes('cacheMetadata')&&!names.includes('uiState'));
+    return Object.fromEntries(names.map(name=>[name,added[name]||[]]));
+  };
+  try {
+    const exported=JSON.parse(await exportReaderData());
+    assert.equal(reads,1);
+    assert.equal(exported.version,1);
+    for(const [name,records] of Object.entries(added))assert.deepEqual(exported[name],records);
+    const batches=prepareReaderBackup(JSON.stringify(exported));
+    assert.deepEqual(Object.fromEntries(batches.map(b=>[b.storeName,b.records])),added);
+  } finally {storage.getAllMany=original;}
+});
+
+test('new backup sections must preflight before the atomic restore; previous version-one files remain compatible',async()=>{
+  const original=storage.putMany;
+  let calls=0;
+  storage.putMany=async()=>{calls++};
+  try {
+    for(const bad of [
+      {version:1,bookmarks:[bookmark],highlights:[{...highlight,range:[]}]},
+      {version:1,highlights:[highlight],history:[{...history,title:null}]},
+      {version:1,highlights:[highlight],searchHistory:[{...searchHistory,timestamp:'not a date'}]},
+      {version:1,history:[history,history]},
+    ]) await assert.rejects(importReaderData(JSON.stringify(bad)));
+    assert.equal(calls,0);
+    await importReaderData(JSON.stringify({version:1,bookmarks:[bookmark]}));
+    assert.equal(calls,1);
+  } finally {storage.putMany=original;}
 });

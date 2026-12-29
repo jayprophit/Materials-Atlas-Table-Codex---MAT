@@ -1617,27 +1617,62 @@ function initBookmarks() {
   });
 }
 
+function captureHighlight() {
+  if (!chapterReady || !currentId) return null;
+  const page = $("page"), sel = window.getSelection();
+  if (!sel || sel.rangeCount !== 1 || sel.isCollapsed) return null;
+  const range = sel.getRangeAt(0);
+  if (!page.contains(range.startContainer) || !page.contains(range.endContainer)) return null;
+  const text = sel.toString().trim();
+  if (text.length < 2) return null;
+  let anchor = null;
+  // Find the heading preceding the selected text. The excerpt itself
+  // stays separate from the authoritative chapter; navigation uses a
+  // section anchor when one is available.
+  for (const heading of page.querySelectorAll("h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]")) {
+    if (heading.contains(range.startContainer) ||
+        (heading.compareDocumentPosition(range.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+      anchor = heading.id;
+    } else break;
+  }
+  return { chapterId: currentId, text, range: anchor ? {anchor} : null };
+}
+
 function initHighlights() {
-  $("highlight-btn")?.addEventListener("click", async () => {
-    if (!currentId) return;
-    const sel = window.getSelection();
-    const text = sel?.toString().trim();
-    if (!text || text.length < 2) return;
-    await addHighlight(currentId, text, null, "#f0d887");
-    renderMyReading();
+  const button = $("highlight-btn");
+  if (!button) return;
+  let pointerSelection = null;
+  // Pointer default focus may collapse the selection before click.
+  button.addEventListener("pointerdown", () => { pointerSelection = captureHighlight(); });
+  button.addEventListener("pointercancel", () => { pointerSelection = null; });
+  button.addEventListener("click", async event => {
+    const excerpt = captureHighlight() || (event.detail > 0 ? pointerSelection : null);
+    pointerSelection = null;
+    if (!excerpt || excerpt.chapterId !== currentId || !chapterReady) {
+      say("Select text inside the open chapter before saving a highlight.");
+      return;
+    }
+    try {
+      await addHighlight(excerpt.chapterId, excerpt.text, excerpt.range, "#f0d887");
+      await renderMyReading();
+      say("Highlight saved in My Reading.");
+    } catch { say("Could not save highlight. Your selection was not changed."); }
   });
 }
 
 /* ---------- export / import / reset ---------- */
 function initDataManagement() {
   $("export-btn")?.addEventListener("click", async () => {
-    const data = await exportReaderData();
-    const blob = new Blob([data], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `mat-reader-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    try {
+      const data = await exportReaderData();
+      const blob = new Blob([data], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `mat-reader-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      say("Reader backup downloaded.");
+    } catch { say("Could not export reader data. Your saved data is unchanged."); }
   });
   $("import-btn")?.addEventListener("click", () => $("import-file")?.click());
   $("import-file")?.addEventListener("change", async (e) => {
@@ -1648,6 +1683,8 @@ function initDataManagement() {
       await importReaderData(text);
       alert("Data imported successfully.");
       renderMyReading();
+      renderCoverHistory();
+      updateBookmarkBtn();
     } catch (err) {
       alert("Import failed: " + err.message);
     }
@@ -1669,6 +1706,8 @@ function initDataManagement() {
     await deleteAllData();
     alert("All data deleted.");
     renderMyReading();
+    renderCoverHistory();
+    updateBookmarkBtn();
   });
 }
 
@@ -1698,6 +1737,44 @@ async function renderMyReading() {
       });
     } else {
       notesList.innerHTML = `<p class="empty-note">No notes yet.</p>`;
+    }
+
+    const excerpts = (await getHighlights()).sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const highlightList = $("highlights-list");
+    highlightList.replaceChildren();
+    if (!excerpts.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-note";
+      empty.textContent = "No saved highlights yet.";
+      highlightList.appendChild(empty);
+    }
+    for (const excerpt of excerpts) {
+      const row = document.createElement("div");
+      row.className = "note-entry highlight-entry";
+      const link = document.createElement("a");
+      const anchor = typeof excerpt.range?.anchor === "string" ? excerpt.range.anchor : "";
+      link.href = route(excerpt.chapterId, anchor);
+      link.style.whiteSpace = "normal";
+      link.style.minWidth = "0";
+      link.style.overflowWrap = "anywhere";
+      const title = document.createElement("strong");
+      title.textContent = byId.get(canonicalId(excerpt.chapterId))?.title || excerpt.chapterId;
+      const quote = document.createElement("span");
+      quote.className = "note-text highlight-text";
+      quote.style.whiteSpace = "normal";
+      quote.style.maxWidth = "none";
+      quote.style.overflowWrap = "anywhere";
+      quote.textContent = excerpt.text;
+      link.append(title, quote);
+      const remove = document.createElement("button");
+      remove.textContent = "✕";
+      remove.setAttribute("aria-label", "Remove saved highlight");
+      remove.addEventListener("click", async () => {
+        try { await removeHighlight(excerpt.id); await renderMyReading(); say("Saved highlight removed."); }
+        catch { say("Could not remove saved highlight."); }
+      });
+      row.append(link, remove);
+      highlightList.appendChild(row);
     }
 
     const favs = await getFavorites();
