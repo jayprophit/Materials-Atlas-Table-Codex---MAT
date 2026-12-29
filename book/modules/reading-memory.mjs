@@ -9,9 +9,12 @@ function uid() { return Date.now().toString(36) + Math.random().toString(36).sli
 
 /* --- Reading Positions --- */
 export async function savePosition(chapterId, scrollPct, anchor) {
+  if (typeof chapterId !== "string" || !chapterId || !Number.isFinite(scrollPct)) {
+    throw new Error("Invalid reading position");
+  }
   await storage.put("readingPositions", {
     chapterId,
-    scrollPct: Math.round(scrollPct),
+    scrollPct: Math.max(0, Math.min(100, Math.round(scrollPct))),
     anchor: anchor || null,
     updatedAt: new Date().toISOString()
   });
