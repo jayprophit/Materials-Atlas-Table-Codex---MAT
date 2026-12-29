@@ -48,7 +48,7 @@ export function buildOfflineIndex(manifest) {
     "./data/publication/metadata.json", "./data/glossary.json"
   ];
   const app = ["./", "./index.html", "./3d.html", "./styles.css", "./book.js", "./reader-core.mjs",
-    "./math-config.js", "./manifest.json", "./search-index.json", "./visuals-index.json",
+    "./math-config.js", "./sw.js", "./offline-policy.js", "./manifest.json", "./search-index.json", "./visuals-index.json",
     "./elements.json", "./identities.json", "./periodic.json", "./offline-index.json",
     "./manifest.webmanifest", "./scenes/index.json",
     "./vendor/marked.mjs", "./vendor/tex-svg.js", "./vendor/three.module.js", "./vendor/OrbitControls.js",
