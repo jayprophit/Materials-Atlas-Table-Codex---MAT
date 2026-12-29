@@ -1,5 +1,6 @@
 /* MAT Reader: Reading memory — positions, history, bookmarks, notes. */
 import { storage } from "./storage.mjs";
+import { prepareReaderBackup } from "./reader-backup.mjs";
 
 const MAX_HISTORY = 50;
 const MAX_SEARCH_HISTORY = 20;
@@ -181,13 +182,8 @@ export async function exportReaderData() {
 }
 
 export async function importReaderData(jsonStr) {
-  const data = JSON.parse(jsonStr);
-  if (!data.version || data.version !== 1) throw new Error("Invalid import version");
-  if (data.bookmarks) for (const b of data.bookmarks) await storage.put("bookmarks", b);
-  if (data.notes) for (const n of data.notes) await storage.put("notes", n);
-  if (data.favorites) for (const f of data.favorites) await storage.put("favorites", f);
-  if (data.readingPositions) for (const p of data.readingPositions) await storage.put("readingPositions", p);
-  if (data.preferences) for (const p of data.preferences) await storage.put("preferences", p);
+  const batches = prepareReaderBackup(jsonStr);
+  await storage.putMany(batches);
   return true;
 }
 

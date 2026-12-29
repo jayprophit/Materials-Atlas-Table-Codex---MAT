@@ -5,16 +5,20 @@ on:
       - 'book/**'
       - 'studio/reader-e2e/offline.spec.ts'
       - 'studio/reader-e2e/toc.spec.ts'
+      - 'studio/reader-e2e/backup.spec.ts'
       - 'studio/playwright.reader.config.ts'
       - 'scripts/tests/reader-offline-worker.test.mjs'
+      - 'scripts/tests/reader-backup.test.mjs'
       - '.github/workflows/reader-offline-qualification.yml'
   pull_request:
     paths:
       - 'book/**'
       - 'studio/reader-e2e/offline.spec.ts'
       - 'studio/reader-e2e/toc.spec.ts'
+      - 'studio/reader-e2e/backup.spec.ts'
       - 'studio/playwright.reader.config.ts'
       - 'scripts/tests/reader-offline-worker.test.mjs'
+      - 'scripts/tests/reader-backup.test.mjs'
       - '.github/workflows/reader-offline-qualification.yml'
 permissions:
   contents: read
@@ -30,12 +34,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:book
-      - run: node --test scripts/tests/reader-offline-worker.test.mjs
+      - run: node --test scripts/tests/reader-offline-worker.test.mjs scripts/tests/reader-backup.test.mjs
       - run: npm --prefix studio ci
       - run: npm --prefix studio exec playwright install --with-deps chromium
-      - name: Real Chromium offline and TOC qualification
+      - name: Real Chromium offline, TOC and backup qualification
         working-directory: studio
-        run: npx playwright test -c playwright.reader.config.ts --project=chromium reader-e2e/offline.spec.ts reader-e2e/toc.spec.ts
+        run: npx playwright test -c playwright.reader.config.ts --project=chromium reader-e2e/offline.spec.ts reader-e2e/toc.spec.ts reader-e2e/backup.spec.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
