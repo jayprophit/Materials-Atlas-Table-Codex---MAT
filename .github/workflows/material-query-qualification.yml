@@ -1,6 +1,13 @@
 name: material-query-qualification
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/material-query.mjs"
+      - "scripts/mat-query-service.mjs"
+      - "scripts/query-boundary.mjs"
+      - "scripts/tests/*query*.test.mjs"
+      - ".github/workflows/material-query-qualification.yml"
 permissions:
   contents: read
 jobs:
@@ -13,6 +20,6 @@ jobs:
           node-version: 24
       - run: npm ci
       - name: Run material property query tests
-        run: node --test scripts/tests/material-query.test.mjs
+        run: node --test scripts/tests/material-query.test.mjs scripts/tests/mat-query-service.test.mjs scripts/tests/query-boundary.test.mjs
       - name: Query Sodium melting point from authoritative record
         run: node scripts/material-query.mjs --record MAT:0011 --path state_transition.melting_point
