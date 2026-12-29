@@ -41,6 +41,21 @@ let chapterRequest=0;
 let chapterReady=false;
 let requestedAnchor="";
 let routeRevision=0;
+let translationRequest = null;
+function syncTranslationButton() {
+  const btn = $("translate-btn");
+  if (!btn) return;
+  btn.disabled = !chapterReady || !!translationRequest;
+  btn.textContent = translationRequest ? "Translating…" : "Translate prose";
+}
+function clearTranslation() {
+  const previous = translationRequest;
+  translationRequest = null;
+  previous?.abort();
+  $("page").querySelectorAll(".mt-text").forEach(n => n.remove());
+  $("mt-note").hidden = true;
+  syncTranslationButton();
+}
 const readingPosition = createReadingPositionTracker({save: savePosition});
 const scrollElement = () => document.scrollingElement || document.documentElement;
 const reportProgress = percent => { $("progress").style.width = percent + "%"; };
@@ -518,8 +533,7 @@ async function showChapter(id, anchor) {
   markActive();
   $("cover").hidden = true;
   $("content").hidden = false;
-  $("mt-note").hidden = true;
-  document.querySelectorAll(".mt-text").forEach((n) => n.remove());
+  clearTranslation();
   $("crumb").innerHTML = `${esc(doc.section)} · ${esc(doc.title)} <span class="evidence-label ${laneOf(doc)}">${laneLabels[laneOf(doc)]}</span>`;
   $("source-link").href = "../" + doc.id;
   $("studio-chapter").textContent = doc.title;
@@ -577,6 +591,7 @@ async function showChapter(id, anchor) {
   }
   say(`Opened ${doc.title}`);
   chapterReady = true;
+  syncTranslationButton();
   // The reader scrolls the document, not the unconstrained #reader element.
   // A new chapter starts at its beginning unless an explicit section exists.
   goToScrollTop(0);
@@ -608,6 +623,7 @@ function showCover() {
   chapterReady = false;
   requestedAnchor = "";
   currentId = "";
+  clearTranslation();
   updateBookmarkBtn();
   markActive();
   $("content").hidden = true;
@@ -644,7 +660,7 @@ function initStudio() {
   langSel.value = preferences.get("mat-lang");
   voiceSel.onchange = () => savePreference("mat-voice", voiceSel.value);
   rateSel.onchange = () => savePreference("mat-rate", rateSel.value);
-  langSel.onchange = () => savePreference("mat-lang", langSel.value);
+  langSel.onchange = () => { clearTranslation(); savePreference("mat-lang", langSel.value); };
   function pickVoices() {
     if (!("speechSynthesis" in window)) {
       $("speak-btn").disabled = true;
@@ -667,6 +683,7 @@ function initStudio() {
   window.addEventListener("mat-preferences-reset", () => {
     rateSel.value = preferences.get("mat-rate");
     langSel.value = preferences.get("mat-lang");
+    clearTranslation();
     pickVoices();
   });
   $("speak-btn")?.addEventListener("click", () => {
@@ -697,42 +714,54 @@ function initStudio() {
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     $("speech-status").textContent = "Stopped.";
   });
+  syncTranslationButton();
   $("translate-btn")?.addEventListener("click", async () => {
+    if (!chapterReady || translationRequest) return;
     const lang = langSel.value;
     if (!lang) { langSel.focus(); return; }
-    const btn = $("translate-btn");
-    btn.disabled = true;
-    btn.textContent = "Translating…";
+    clearTranslation();
+    const request = new AbortController();
+    translationRequest = request;
+    const current = () => translationRequest === request && !request.signal.aborted;
+    syncTranslationButton();
     try {
       const paras = [...document.querySelectorAll("#page p, #page li, #page h1, #page h2, #page h3")].slice(0, 60);
       for (const el of paras) {
+        if (!current()) return;
         const q = el.innerText.trim().slice(0, 450);
         if (q.length < 2) continue;
-        const r = await fetch("https://api.mymemory.translated.net/get?q=" + encodeURIComponent(q) + "&langpair=en|" + encodeURIComponent(lang));
+        const r = await fetch("https://api.mymemory.translated.net/get?q=" + encodeURIComponent(q) + "&langpair=en|" + encodeURIComponent(lang), { signal: request.signal });
+        if (!current()) return;
         if (!r.ok) throw new Error("HTTP " + r.status);
         const j = await r.json();
+        if (!current()) return;
         const tr = j?.responseData?.translatedText;
-        if (tr && tr.toLowerCase() !== q.toLowerCase()) {
+        if (typeof tr === "string" && tr.toLowerCase() !== q.toLowerCase()) {
           const d = document.createElement("div");
           d.className = "mt-text";
+          d.lang = lang;
+          d.dir = "auto";
           d.innerText = tr;
           el.after(d);
         }
         await new Promise((res) => setTimeout(res, 350));
       }
+      if (!current()) return;
       $("mt-note").hidden = false;
       $("mt-note").innerHTML = "<em>Machine translation — the English source remains authoritative.</em>";
     } catch {
+      if (!current()) return;
+      $("page").querySelectorAll(".mt-text").forEach(n => n.remove());
       $("mt-note").hidden = false;
       $("mt-note").innerHTML = "<em>Translation unavailable (network or quota). English source unchanged.</em>";
+    } finally {
+      if (current()) {
+        translationRequest = null;
+        syncTranslationButton();
+      }
     }
-    btn.disabled = false;
-    btn.textContent = "Translate prose";
   });
-  $("clear-translation")?.addEventListener("click", () => {
-    document.querySelectorAll(".mt-text").forEach((n) => n.remove());
-    $("mt-note").hidden = true;
-  });
+  $("clear-translation")?.addEventListener("click", clearTranslation);
 }
 
 /* ---------- periodic table + cover ---------- */
