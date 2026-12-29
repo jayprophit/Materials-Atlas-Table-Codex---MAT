@@ -58,6 +58,30 @@ async function put(storeName, value) {
   });
 }
 
+// Commit the entire preflighted backup as one transaction. A request
+// succeeding is not a commit; only transaction completion confirms writes.
+async function putMany(batches) {
+  if (!batches.length) return;
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(batches.map(b => b.storeName), "readwrite");
+    let failure;
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(failure || tx.error || new Error("Reader backup transaction aborted"));
+    try {
+      for (const { storeName, records } of batches) {
+        const target = tx.objectStore(storeName);
+        for (const record of records) target.put(record);
+      }
+    } catch (error) {
+      failure = error;
+      // Synchronous failures (invalid keys, serialization) otherwise leave
+      // already-enqueued writes live. Abort before reporting the error.
+      try { tx.abort(); } catch { reject(error); }
+    }
+  });
+}
+
 async function del(storeName, key) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -100,4 +124,4 @@ async function clearAll() {
   });
 }
 
-export const storage = { openDB, get, put, del, getAll, clear, clearAll, STORES };
+export const storage = { openDB, get, put, putMany, del, getAll, clear, clearAll, STORES };

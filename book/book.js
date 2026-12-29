@@ -1613,7 +1613,7 @@ async function renderMyReading() {
     const bmList = $("bookmarks-list");
     if (bms.length) {
       bmList.innerHTML = bms.map((b) =>
-        `<div class="bookmark-entry"><a href="${route(b.chapterId)}"><strong>${esc(b.heading || b.chapterId)}</strong> <span>${esc(b.record || "")}</span></a><button data-bm="${b.id}" title="Remove">✕</button></div>`
+        `<div class="bookmark-entry"><a href="${route(b.chapterId)}"><strong>${esc(b.heading || b.chapterId)}</strong> <span>${esc(b.record || "")}</span></a><button data-bm="${esc(b.id)}" title="Remove">✕</button></div>`
       ).join("");
       bmList.querySelectorAll("button[data-bm]").forEach((btn) => {
         btn.onclick = async () => { await removeBookmark(btn.dataset.bm); renderMyReading(); };
@@ -1626,7 +1626,7 @@ async function renderMyReading() {
     const notesList = $("notes-list");
     if (notes.length) {
       notesList.innerHTML = notes.map((n) =>
-        `<div class="note-entry"><a href="${route(n.chapterId)}"><strong>${esc(n.heading || n.chapterId)}</strong><span class="note-text">${esc(n.text)}</span></a><button data-note="${n.id}" title="Delete">✕</button></div>`
+        `<div class="note-entry"><a href="${route(n.chapterId)}"><strong>${esc(n.heading || n.chapterId)}</strong><span class="note-text">${esc(n.text)}</span></a><button data-note="${esc(n.id)}" title="Delete">✕</button></div>`
       ).join("");
       notesList.querySelectorAll("button[data-note]").forEach((btn) => {
         btn.onclick = async () => { await deleteNote(btn.dataset.note); renderMyReading(); };
@@ -1639,7 +1639,7 @@ async function renderMyReading() {
     const favList = $("favorites-list");
     if (favs.length) {
       favList.innerHTML = favs.map((f) =>
-        `<div class="favorite-entry"><a href="${route("MAT:" + f.recordNumber)}">MAT:${esc(f.recordNumber)}</a><button data-fav="${f.recordNumber}" title="Remove">✕</button></div>`
+        `<div class="favorite-entry"><a href="${route("MAT:" + f.recordNumber)}">MAT:${esc(f.recordNumber)}</a><button data-fav="${esc(f.recordNumber)}" title="Remove">✕</button></div>`
       ).join("");
       favList.querySelectorAll("button[data-fav]").forEach((btn) => {
         btn.onclick = async () => { await removeFavorite(btn.dataset.fav); renderMyReading(); };
@@ -1652,8 +1652,16 @@ async function renderMyReading() {
     const shList = $("search-history-list");
     if (sh.length) {
       shList.innerHTML = sh.map((s) =>
-        `<div class="search-hist-entry"><a href="#" onclick="document.getElementById('search').value='${esc(s.query)}';document.getElementById('search').dispatchEvent(new Event('input'));return false;">${esc(s.query)}</a></div>`
+        `<div class="search-hist-entry"><a href="#" data-query="${esc(s.query)}">${esc(s.query)}</a></div>`
       ).join("");
+      shList.querySelectorAll("a[data-query]").forEach(link => {
+        link.addEventListener("click", event => {
+          event.preventDefault();
+          const search = $("search");
+          search.value = link.dataset.query;
+          search.dispatchEvent(new Event("input"));
+        });
+      });
     } else {
       shList.innerHTML = `<p class="empty-note">No search history.</p>`;
     }
