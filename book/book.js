@@ -1,5 +1,6 @@
 /* MAT Codex reader: routes, TOC, search, studio, galleries, 3D links, offline. */
 import "./offline-policy.js";
+import { createTocPreferences } from "./modules/toc-preferences.mjs";
 import {
   esc, canonicalId, route, parseRoute, recordOf, laneLabels,
   renderDocument, searchDocuments, snippet,
@@ -29,7 +30,6 @@ let searchDocs = [], searchById = new Map(), related = [];
 let visuals = [], elements = [], identities = {}, periodic = { cells: [] }, russellData = {}, combinedData = {};
 let currentId = "";
 let chapterRequest=0;
-let lastExpandedRecord = null;
 
 /* ---------- data ---------- */
 async function getJSON(path, fallback) {
@@ -67,8 +67,7 @@ function buildTOC(manifest) {
     byId.set(doc.id, doc);
     legacy.push(doc.id);
   }));
-  const open = JSON.parse(localStorage.getItem("mat-toc-open") || "{}");
-  const persist = () => localStorage.setItem("mat-toc-open", JSON.stringify(open));
+  const { open, persist, detailKeys, bindDetail, setDetails } = createTocPreferences();
 
   // Material Atlas Table first: one nested folder per record, with a
   // second level grouped from actual subdirectories (no empty groups).
@@ -103,17 +102,18 @@ function buildTOC(manifest) {
       mainCount = 0;
       recDetails = document.createElement("details");
       recDetails.className = "atlas-record";
-      recDetails.open = open["rec-" + key] ?? false;
-      recDetails.ontoggle = () => {
-        open["rec-" + key] = recDetails.open;
-        persist();
-        if (recDetails.open && lastExpandedRecord && lastExpandedRecord !== recDetails) {
-          lastExpandedRecord.open = false;
-        }
-        lastExpandedRecord = recDetails.open ? recDetails : null;
-      };
+      const detail = recDetails;
+      bindDetail(detail, "rec-" + key);
       const label = rec ? `${rec.number} · ${rec.name}` : "Annex";
       recDetails.innerHTML = `<summary>${esc(label)}</summary>`;
+      // Manual opening acts as an accordion; explicit Expand All and
+      // restoration of saved expanded records remain independent.
+      detail.querySelector("summary").addEventListener("click", () => {
+        if (!detail.open) {
+          setDetails([...atlas.querySelectorAll("details.atlas-record")].filter(d => d !== detail), false);
+          persist();
+        }
+      });
       recBox = document.createElement("div");
       recDetails.appendChild(recBox);
       groups = new Map();
@@ -131,8 +131,7 @@ function buildTOC(manifest) {
     if (!groups.has(g)) {
       const det = document.createElement("details");
       det.className = "atlas-sub";
-      det.open = open[`rec-${key}-${g}`] ?? false;
-      det.ontoggle = () => { open[`rec-${key}-${g}`] = det.open; persist(); };
+      bindDetail(det, `rec-${key}-${g}`);
       det.innerHTML = `<summary>${esc(g)}</summary>`;
       const box = document.createElement("div");
       det.appendChild(box);
@@ -150,17 +149,12 @@ function buildTOC(manifest) {
     const allRecords = atlas.querySelectorAll("details.atlas-record");
     const allSubs = atlas.querySelectorAll("details.atlas-sub");
     if (action === "expand") {
-      allRecords.forEach((d) => { d.open = true; });
-      allSubs.forEach((d) => { d.open = true; });
-      allRecords.forEach((d) => { const k = d.querySelector("summary")?.textContent?.match(/^(\d{4})/)?.[1]; if (k) open["rec-" + k] = true; });
+      setDetails([...allRecords, ...allSubs], true);
     } else if (action === "collapse") {
-      allRecords.forEach((d) => { d.open = false; });
-      allSubs.forEach((d) => { d.open = false; });
-      Object.keys(open).forEach((k) => { if (k.startsWith("rec-")) delete open[k]; });
+      setDetails([...allRecords, ...allSubs], false);
     } else if (action === "clear") {
+      setDetails(detailKeys.keys(), false);
       Object.keys(open).forEach((k) => delete open[k]);
-      allRecords.forEach((d) => { d.open = false; });
-      allSubs.forEach((d) => { d.open = false; });
     }
     persist();
   }));
@@ -168,14 +162,12 @@ function buildTOC(manifest) {
   // Guide, Reference & Book Information: the ten supporting sections as one group.
   const guide = document.createElement("details");
   guide.id = "guide-group";
-  guide.open = open.guide ?? false;
-  guide.ontoggle = () => { open.guide = guide.open; persist(); };
+  bindDetail(guide, "guide");
   guide.innerHTML = `<summary>Guide, Reference &amp; Book Information</summary>`;
   manifest.chapters.forEach((sec) => {
     if (sec.section === ATLAS || !GUIDE.includes(sec.section)) return;
     const sub = document.createElement("details");
-    sub.open = open["sec-" + sec.section] ?? false;
-    sub.ontoggle = () => { open["sec-" + sec.section] = sub.open; persist(); };
+    bindDetail(sub, "sec-" + sec.section);
     sub.innerHTML = `<summary>${esc(sec.section)}</summary>`;
     const box = document.createElement("div");
     flat.filter((d) => d.section === sec.section).forEach((d) => box.appendChild(chapterLink(d)));
