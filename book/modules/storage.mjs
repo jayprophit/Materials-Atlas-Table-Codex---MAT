@@ -53,8 +53,8 @@ async function put(storeName, value) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, "readwrite");
     const req = tx.objectStore(storeName).put(value);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => resolve(req.result);
+    tx.onabort = () => reject(tx.error || req.error || new Error("Reader write aborted"));
   });
 }
 
@@ -87,8 +87,8 @@ async function del(storeName, key) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, "readwrite");
     const req = tx.objectStore(storeName).delete(key);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error || req.error || new Error("Reader removal aborted"));
   });
 }
 
@@ -102,13 +102,35 @@ async function getAll(storeName) {
   });
 }
 
+// A backup must observe all included stores in one read transaction, not
+// a sequence of independently changing snapshots.
+async function getAllMany(storeNames) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeNames, "readonly");
+    const result = Object.create(null);
+    let failure;
+    tx.oncomplete = () => resolve(result);
+    tx.onabort = () => reject(failure || tx.error || new Error("Reader backup snapshot aborted"));
+    try {
+      for (const name of storeNames) {
+        const req = tx.objectStore(name).getAll();
+        req.onsuccess = () => { result[name] = req.result; };
+      }
+    } catch (error) {
+      failure = error;
+      try { tx.abort(); } catch { reject(error); }
+    }
+  });
+}
+
 async function clear(storeName) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, "readwrite");
     const req = tx.objectStore(storeName).clear();
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error || req.error || new Error("Reader clear aborted"));
   });
 }
 
@@ -120,8 +142,8 @@ async function clearAll() {
       tx.objectStore(s.name).clear();
     }
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("Reader data clear aborted"));
   });
 }
 
-export const storage = { openDB, get, put, putMany, del, getAll, clear, clearAll, STORES };
+export const storage = { openDB, get, put, putMany, del, getAll, getAllMany, clear, clearAll, STORES };

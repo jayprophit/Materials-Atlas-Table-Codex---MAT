@@ -1,6 +1,6 @@
 /* MAT Reader: Reading memory — positions, history, bookmarks, notes. */
 import { storage } from "./storage.mjs";
-import { prepareReaderBackup } from "./reader-backup.mjs";
+import { prepareReaderBackup, READER_BACKUP_STORES } from "./reader-backup.mjs";
 
 const MAX_HISTORY = 50;
 const MAX_SEARCH_HISTORY = 20;
@@ -172,16 +172,8 @@ export async function getFavorites() {
 
 /* --- Export / Import --- */
 export async function exportReaderData() {
-  const data = {
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    bookmarks: await getBookmarks(),
-    notes: await getNotes(),
-    favorites: await getFavorites(),
-    readingPositions: await storage.getAll("readingPositions"),
-    preferences: await storage.getAll("preferences")
-  };
-  return JSON.stringify(data, null, 2);
+  const snapshot = await storage.getAllMany(READER_BACKUP_STORES);
+  return JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), ...snapshot }, null, 2);
 }
 
 export async function importReaderData(jsonStr) {

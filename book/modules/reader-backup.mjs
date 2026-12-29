@@ -21,7 +21,18 @@ const fields = {
     allowed: ["chapterId", "scrollPct", "anchor", "updatedAt"] },
   preferences: { key: "name", valid: p => key(p.name) && Object.hasOwn(p, "value"),
     allowed: ["name", "value"] },
+  highlights: { key: "id", valid: h => key(h.id) && key(h.chapterId) &&
+    typeof h.text === "string" && (h.range == null || object(h.range)) &&
+    optionalText(h.color) && date(h.createdAt),
+    allowed: ["id", "chapterId", "text", "range", "color", "createdAt"] },
+  history: { key: "id", valid: h => key(h.id) && key(h.chapterId) &&
+    typeof h.title === "string" && optionalText(h.record) && date(h.openedAt),
+    allowed: ["id", "chapterId", "title", "record", "openedAt"] },
+  searchHistory: { key: "id", valid: h => key(h.id) && typeof h.query === "string" && date(h.timestamp),
+    allowed: ["id", "query", "timestamp"] },
 };
+
+export const READER_BACKUP_STORES = Object.freeze(Object.keys(fields));
 
 export function prepareReaderBackup(jsonStr) {
   if (typeof jsonStr !== "string" || jsonStr.length > MAX_BACKUP_CHARS) {
