@@ -3,6 +3,10 @@
 Tooling-only ledger. Scientific content is tracked by its own records;
 this file tracks project-management/build artifacts only.
 
+## 2026-12-30 — MAT-B03A source-rights follow-up and permission-enquiry draft
+
+Recorded NIST SRD general terms (reproduction, storage and transmission require prior permission; separate distributor and software-developer agreements), AME2020 and NUBASE2020 publication and computational-use evidence, IAEA NRDC conversion evidence, and AMDC file hash checks. Draft NIST permission enquiry prepared but not sent; no permission granted. ANL returned HTTP 403 and NDS3 failed TLS hostname validation; neither was bypassed. Post-merge runs 52852820534 and 52852820446 succeeded. Registry, accessions and baseline navigation counts preserved.
+
 ## 2026-12-30 — hosted qualification register and MAT-B03 source rights evidence review
 
 Recorded independently observed hosted workflow outcomes (4 workflows, 12/12 jobs successful) without treating CI as scientific acceptance. Added read-only external evidence for SRC‑000304, SRC‑000005, SRC‑000310 and SRC‑000008 covering 84,898 resolved mentions. Publication CC-BY-3.0 statements for the two IOP articles are recorded separately from AMDC dataset terms; NIST SRD terms and Rife rights remain undetermined. No source registry, scientific value, accession or permission was changed.

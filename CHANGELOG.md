@@ -6,6 +6,12 @@ All significant changes to the Materials Atlas Table Codex are recorded here.
 
 # Unreleased
 
+## 30 December 2026 — source rights follow-up and blocker remediation
+
+- Recorded NIST Standard Reference Data terms and restrictions, the draft permission enquiry to data@nist.gov, and confirmation that no permission has been granted.
+- Recorded AME2020 Part I ASCII and computational-use evidence, IAEA NRDC NUBASE2020 conversion evidence, AMDC file hash verification, and blocked alternative distribution attempts.
+- Recorded post-merge hosted qualification outcomes and preserved all registry values, accessions and baseline navigation counts.
+
 ## 30 December 2026 — source rights evidence review and hosted qualification register
 
 - Recorded the independently observed hosted qualification results for the four verified workflows (12/12 jobs successful) in `data/quality/qualification-register.json`.

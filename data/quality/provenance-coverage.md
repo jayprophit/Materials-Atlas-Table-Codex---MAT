@@ -46,4 +46,4 @@ Navigation groups combine repeated references in one file for a given source. Me
 
 Machine-readable evidence: [`data/quality/provenance-coverage.json`](../../data/quality/provenance-coverage.json).
 
-Baseline note: source navigation is generated from the current repository at `data/indexes/source-navigation.json` (SHA-256 `e1d6dba8ddf49981f2f301ddcaffb6bbeb6bf5d590ab6e4be5c0a599b5899dce`). External destinations were not live-checked.
+Baseline note: source navigation is generated from the current repository at `data/indexes/source-navigation.json` (SHA-256 `460342ae85a96eec5fc7a899df61bbfab8abe6551a4f2ea5b8180585906ac587`). External destinations were not live-checked.
