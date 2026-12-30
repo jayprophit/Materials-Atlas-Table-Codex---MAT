@@ -1940,6 +1940,69 @@ function initNotes() {
   });
 }
 
+// This editor is bound to an existing note ID and snapshot, not the
+// currently viewed chapter. Imported notes remain editable on the cover.
+let editingNote=null, editNotePending=false;
+function openSavedNoteEditor(note) {
+  if (editNotePending || $("edit-note-dialog").open) return;
+  editingNote={...note};
+  $("edit-note-chapter").textContent=note.heading || byId.get(canonicalId(note.chapterId))?.title || note.chapterId;
+  $("edit-note-draft").value=note.text;
+  $("edit-note-status").textContent="";
+  $("edit-note-draft").disabled=false;
+  $("save-edit-note").disabled=false;
+  $("cancel-edit-note").disabled=false;
+  $("edit-note-dialog").showModal();
+  $("edit-note-draft").focus();
+}
+function initNoteEditing() {
+  const dialog=$("edit-note-dialog"), input=$("edit-note-draft"), status=$("edit-note-status"),
+    save=$("save-edit-note"),cancel=$("cancel-edit-note");
+  async function refreshNoteList(id) {
+    await renderMyReading();
+    const button=[...$("notes-list").querySelectorAll("button[data-edit-note]")].find(b=>b.dataset.editNote===id);
+    if (button) button.focus();
+    else $("my-reading").querySelector("summary")?.focus();
+  }
+  const close=()=>{
+    if (editNotePending) return;
+    const id=editingNote?.id;
+    editingNote=null;
+    dialog.close();
+    void refreshNoteList(id);
+  };
+  cancel.addEventListener("click",close);
+  dialog.addEventListener("cancel",event=>{event.preventDefault();close();});
+  $("edit-note-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if (!editingNote || editNotePending) return;
+    const original=editingNote,text=input.value.trim();
+    if (!text) {status.textContent="Enter a note before saving.";input.focus();return;}
+    editNotePending=true;
+    input.disabled=true;save.disabled=true;cancel.disabled=true;
+    status.textContent="Saving changes…";
+    try {
+      const updated=await updateNote(original.id,text,original);
+      if (!updated) {
+        status.textContent="This note was removed in another reader. Your draft is still here; copy it before closing.";
+      } else {
+        editingNote=null;
+        dialog.close();
+        await refreshNoteList(original.id);
+        say("Saved note updated.");
+      }
+    } catch(error) {
+      status.textContent=error?.code==="NOTE_CONFLICT"
+        ? "This note changed in another reader. Your draft is still here; copy it before closing and reopen the current note."
+        : "Could not save changes. Your draft is still here.";
+    } finally {
+      editNotePending=false;
+      input.disabled=false;save.disabled=false;cancel.disabled=false;
+      if (dialog.open) input.focus();
+    }
+  });
+}
+
 function initHighlights() {
   const button = $("highlight-btn");
   if (!button) return;
@@ -2100,7 +2163,16 @@ async function renderMyReading() {
         try {await deleteNote(note.id);await renderMyReading();say("Saved note removed.");}
         catch {remove.disabled=false;say("Could not remove saved note.");}
       };
-      row.append(destination,remove);
+      const actions=document.createElement("div");
+      actions.style.display="flex";
+      actions.style.gap="4px";
+      const edit=document.createElement("button");
+      edit.textContent="Edit";
+      edit.setAttribute("aria-label","Edit saved note");
+      edit.dataset.editNote=note.id;
+      edit.addEventListener("click",()=>openSavedNoteEditor(note));
+      actions.append(edit,remove);
+      row.append(destination,actions);
       notesList.appendChild(row);
     }
 
@@ -2251,6 +2323,7 @@ async function loadChartData() {
   safeInit(initFavorites, "initFavorites");
   safeInit(initHighlights, "initHighlights");
   safeInit(initNotes, "initNotes");
+  safeInit(initNoteEditing, "initNoteEditing");
   safeInit(initDataManagement, "initDataManagement");
   safeInit(initCitations, "initCitations");
   safeInit(initReadingModes, "initReadingModes");

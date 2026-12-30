@@ -153,13 +153,35 @@ export async function addNote(chapterId, text, heading, record) {
   return note;
 }
 
-export async function updateNote(id, text) {
-  const note = await storage.get("notes", id);
-  if (!note) return null;
-  note.text = text;
-  note.updatedAt = new Date().toISOString();
-  await storage.put("notes", note);
-  return note;
+// Edit under one transaction so a simultaneous delete cannot resurrect a note.
+// A supplied snapshot also prevents a second reader overwriting newer text.
+export async function updateNote(id, text, expected=null) {
+  const db=await storage.openDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction("notes","readwrite");
+    const store=tx.objectStore("notes"),request=store.get(id);
+    let updated=null,failure;
+    tx.oncomplete=()=>resolve(updated);
+    tx.onabort=()=>reject(failure || tx.error || new Error("Note edit aborted"));
+    request.onsuccess=()=>{
+      try {
+        const note=request.result;
+        if (!note) return;
+        if (expected && (note.updatedAt!==expected.updatedAt || note.text!==expected.text ||
+            note.chapterId!==expected.chapterId || note.createdAt!==expected.createdAt)) {
+          failure=new Error("Note changed in another reader");
+          failure.code="NOTE_CONFLICT";
+          tx.abort();
+          return;
+        }
+        updated={...note,text,updatedAt:new Date().toISOString()};
+        store.put(updated);
+      } catch(error) {
+        failure=error;
+        try {tx.abort();} catch {reject(error);}
+      }
+    };
+  });
 }
 
 export async function deleteNote(id) {
