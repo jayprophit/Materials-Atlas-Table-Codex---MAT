@@ -3,6 +3,10 @@
 Tooling-only ledger. Scientific content is tracked by its own records;
 this file tracks project-management/build artifacts only.
 
+## 2026-12-30 — MAT-PROV-001 metadata field normalisation and rights model
+
+Resolved the 14 flagged field-definition cases in tooling only: singular author and published fields are normalised into coverage, while explicit undetermined licence/rights markers are UNKNOWN and not permission. Added separate metadata-presence and rights-determination counters and the rights-assessment schema. No scientific registry values, accessions or rights decisions were modified.
+
 ## 2026-12-30 — MAT-PROV-001 provenance audit and count reconciliation
 
 The initial audit at `27eab3cc` failed validation in run `52803236016`.

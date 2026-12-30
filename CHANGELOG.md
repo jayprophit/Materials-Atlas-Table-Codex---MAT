@@ -6,6 +6,12 @@ All significant changes to the Materials Atlas Table Codex are recorded here.
 
 # Unreleased
 
+## 30 December 2026 — provenance field normalisation and rights model
+
+- Normalised singular author and published fields into creator and publication-date coverage without weakening missing-field checks.
+- Separated metadata presence from rights determination: explicit undetermined rights markers now report UNKNOWN and never count as known permission.
+- Added the rights-assessment schema and field-normalisation review note. No source registry, scientific value or provenance record was altered.
+
 ## 30 December 2026 — provenance coverage (MAT-PROV-001)
 
 - Recorded the metadata audit, its freshness check and the distinction between coverage and permission. MAT-QA-002 retains the separate production qualification assessment.

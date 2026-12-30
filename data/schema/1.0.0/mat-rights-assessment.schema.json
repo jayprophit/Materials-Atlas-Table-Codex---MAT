@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jayprophit/Materials-Atlas-Table-Codex---MAT/schemas/1.0.0/mat-rights-assessment.schema.json",
+  "title": "MAT Source Rights Assessment",
+  "description": "Separates rights metadata presence, metadata validity, legal determination, permissions and review status. Metadata presence is never equivalent to permission.",
+  "type": "object",
+  "required": [
+    "source_id",
+    "metadata_present",
+    "metadata_validity",
+    "rights_determined",
+    "licence_or_terms",
+    "research_use",
+    "commercial_use",
+    "redistribution",
+    "modification",
+    "attribution",
+    "restrictions",
+    "evidence",
+    "review_status"
+  ],
+  "properties": {
+    "source_id": {
+      "type": "string",
+      "pattern": "^SRC-[A-Za-z0-9-]+$"
+    },
+    "metadata_present": {
+      "type": "boolean",
+      "description": "Whether a licence or rights metadata field exists on the source record."
+    },
+    "metadata_validity": {
+      "enum": ["UNVALIDATED", "VALIDATED_METADATA", "NOT_APPLICABLE"],
+      "description": "Whether the metadata statement itself has been validated; not a legal permission determination."
+    },
+    "rights_determined": {
+      "type": "boolean",
+      "description": "Whether the legal rights position has been established from source-specific evidence."
+    },
+    "licence_or_terms": {
+      "type": ["string", "null"],
+      "description": "Applicable licence identifier or terms text, or null when not determined."
+    },
+    "research_use": {
+      "enum": ["PERMITTED", "PROHIBITED", "CONDITIONAL", "UNDETERMINED"]
+    },
+    "commercial_use": {
+      "enum": ["PERMITTED", "PROHIBITED", "CONDITIONAL", "UNDETERMINED"]
+    },
+    "redistribution": {
+      "enum": ["PERMITTED", "PROHIBITED", "CONDITIONAL", "UNDETERMINED"]
+    },
+    "modification": {
+      "enum": ["PERMITTED", "PROHIBITED", "CONDITIONAL", "UNDETERMINED"]
+    },
+    "attribution": {
+      "enum": ["REQUIRED", "NOT_REQUIRED", "CONDITIONAL", "UNDETERMINED"]
+    },
+    "restrictions": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "evidence": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Source-specific evidence supporting the rights determination."
+    },
+    "review_status": {
+      "enum": ["PENDING", "REVIEWED", "INDEPENDENTLY_ACCEPTED"]
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": { "rights_determined": { "const": false } },
+        "required": ["rights_determined"]
+      },
+      "then": {
+        "properties": {
+          "research_use": { "const": "UNDETERMINED" },
+          "commercial_use": { "const": "UNDETERMINED" },
+          "redistribution": { "const": "UNDETERMINED" },
+          "modification": { "const": "UNDETERMINED" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "review_status": { "const": "INDEPENDENTLY_ACCEPTED" } },
+        "required": ["review_status"]
+      },
+      "then": {
+        "properties": { "rights_determined": { "const": true } }
+      }
+    }
+  ]
+}
