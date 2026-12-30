@@ -8,7 +8,7 @@ on:
       - 'studio/playwright.reader.config.ts'
       - '.github/workflows/reader-cross-browser-qualification.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   reader-cross-browser:
     runs-on: ubuntu-latest
@@ -28,9 +28,11 @@ jobs:
       - name: Run reader qualification in Chromium, Firefox and WebKit
         working-directory: studio
         run: npx playwright test -c playwright.reader.config.ts reader-e2e/reader.spec.ts
-      - uses: actions/upload-artifact@v4
+      - name: Commit qualification results
         if: always()
-        with:
-          name: mat-reader-cross-browser-results
-          path: data/quality/reader-browser-results.json
-          if-no-files-found: warn
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/quality/reader-browser-results.json
+          git commit -m "Record reader qualification results for review [skip ci]" || true
+          git push
