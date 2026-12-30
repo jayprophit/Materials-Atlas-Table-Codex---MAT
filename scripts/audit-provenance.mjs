@@ -45,6 +45,8 @@ const report = {
     sources_missing_field: value.sources_missing_field,
     coverage_percent: value.coverage_percent,
   }])),
+  field_normalisation: fullReport.field_normalisation,
+  rights_assessment: fullReport.rights_assessment,
   provenance_bands: fullReport.provenance_bands,
   licence_status: { counts: fullReport.licence_status.counts },
   redistribution_rights_status: { counts: fullReport.redistribution_rights_status.counts },
@@ -72,7 +74,7 @@ const fieldRows = Object.entries(report.field_coverage)
   .join('\n');
 const md = `# Provenance and licensing coverage audit
 
-This read-only audit summarises provenance metadata coverage in the generated source navigation report. It does not admit scientific values or sources, verify scientific accuracy, or establish redistribution permission. A licence or rights field marked KNOWN may still contain publisher-specific conditions requiring review.
+This read-only audit summarises provenance metadata coverage in the generated source navigation report. It does not admit scientific values or sources, verify scientific accuracy, or establish redistribution permission. A licence or rights field marked KNOWN may still contain publisher-specific conditions requiring review. Explicit undetermined markers are reported as UNKNOWN and are not permission.
 
 - Registered sources: ${summary.registered_sources}
 - Cited sources: ${summary.cited_sources}
@@ -81,12 +83,15 @@ This read-only audit summarises provenance metadata coverage in the generated so
 - Complete provenance band: ${summary.complete_provenance_band}
 - Partial provenance band: ${summary.partial_provenance_band}
 - Minimal provenance band: ${summary.minimal_provenance_band}
-- Known licence metadata: ${summary.sources_with_known_licence}
+- Licence metadata present: ${summary.sources_with_licence_metadata_present}
+- Licence status determined: ${summary.sources_with_licence_determined}
+- Licence status undetermined: ${summary.sources_with_licence_undetermined}
 - Missing licence metadata: ${summary.sources_missing_licence_metadata}
-- Unknown licence marker: ${summary.sources_with_unknown_licence_marker}
-- Known redistribution-rights metadata: ${summary.sources_with_known_redistribution_rights}
+- Redistribution-rights metadata present: ${summary.sources_with_redistribution_rights_metadata_present}
+- Redistribution-rights status determined: ${summary.sources_with_redistribution_rights_determined}
+- Redistribution-rights status undetermined: ${summary.sources_with_redistribution_rights_undetermined}
 - Missing redistribution-rights metadata: ${summary.sources_missing_redistribution_rights_metadata}
-- Unknown redistribution-rights marker: ${summary.sources_with_unknown_redistribution_rights_marker}
+- Permission inference: NOT_ASSESSED
 - Known version/edition metadata: ${summary.sources_with_known_version_or_edition}
 - Missing version/edition metadata: ${summary.sources_missing_version_or_edition}
 - Missing retrieval/access date: ${summary.sources_missing_retrieval_or_access_date}
