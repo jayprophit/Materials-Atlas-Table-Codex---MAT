@@ -31,3 +31,37 @@ test('reviewed Neon optics and derived nuclear data are readable',async({page})=
  await page.goto('/book/#read/docs%2F00-front-matter%2F03-How-to-Use-MAT.md',{waitUntil:"domcontentloaded"});
  await expect(page.locator('#page')).toContainText('How to Use MAT Codex');
 });
+for(const [label,width,height] of [['desktop',1280,900],['narrow',390,844]] as const)test(`periodic, Russell and overlay views fit ${label} screens`,async({page})=>{
+ await page.setViewportSize({width,height});
+ await page.addInitScript(()=>localStorage.setItem('mat-tour-seen',JSON.stringify({version:1,ts:Date.now()})));
+ await page.goto('/book/#cover',{waitUntil:'domcontentloaded'});
+ await expect(page.locator('#count')).toContainText('119 records');
+ await page.locator('#periodic-cover').click();
+ const dialog=page.locator('#periodic-dialog');await expect(dialog).toBeVisible();
+ for(const [name,selector] of [['Standard (IUPAC)','#periodic-grid'],['Russell Octave','#russell-table'],['Combined Overlay','#overlay-table']] as const){
+  await dialog.getByRole('tab',{name}).click();
+  await expect(dialog.locator(selector)).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+ await page.keyboard.press('Escape');await expect(dialog).toBeHidden();
+});
+test('visual viewer supports keyboard close, zoom, fit, download and new-tab actions',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('mat-tour-seen',JSON.stringify({version:1,ts:Date.now()})));
+ await page.goto('/book/#read/records%2F0001-Hydrogen-H%2F0001-Hydrogen-H.md',{waitUntil:'domcontentloaded'});
+ const trigger=page.locator('#page img').first();await expect(trigger).toBeVisible();await trigger.click();
+ const dialog=page.locator('#visual-dialog');await expect(dialog).toBeVisible();
+ await expect(dialog).toHaveAttribute('aria-labelledby','visual-title');
+ const image=page.locator('#visual-image');
+ await expect(image).toHaveAttribute('alt',/.+/);
+ await expect.poll(()=>image.evaluate(el=>el instanceof HTMLImageElement&&el.complete&&el.naturalWidth>0)).toBe(true);
+ await expect(page.locator('#visual-download')).toHaveAttribute('href',/\.(svg|png|jpe?g|webp)$/);
+ await expect(page.locator('#visual-new')).toHaveAttribute('target','_blank');
+ const initial=await image.getAttribute('data-zoom');
+ await page.locator('[data-visual-action="zoom-in"]').click();
+ await expect(image).not.toHaveAttribute('data-zoom',initial!);
+ await page.locator('[data-visual-action="fit"]').click();
+ await expect(image).toHaveAttribute('data-zoom',/^\d+%$/);
+ await page.keyboard.press('Escape');await expect(dialog).toBeHidden();
+ await trigger.click();await expect(dialog).toBeVisible();
+ await page.locator('#visual-close').click();await expect(dialog).toBeHidden();
+});
