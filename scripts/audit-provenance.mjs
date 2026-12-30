@@ -7,11 +7,43 @@ const args = process.argv.slice(2);
 const check = args.includes('--check');
 const input = 'data/indexes/source-navigation.json';
 const output = 'data/quality/provenance-coverage.json';
-const markdown = 'docs/09-production/Provenance-Coverage.md';
+const markdown = 'data/quality/provenance-coverage.md';
 const navigationBytes = readFileSync(input);
 const navigation = JSON.parse(navigationBytes.toString('utf8'));
-const report = auditProvenance(navigation, { sourceNavigationPath: input });
-report.source_navigation_sha256 = createHash('sha256').update(navigationBytes).digest('hex');
+const fullReport = auditProvenance(navigation, { sourceNavigationPath: input });
+fullReport.source_navigation_sha256 = createHash('sha256').update(navigationBytes).digest('hex');
+const report = {
+  schema_version: fullReport.schema_version,
+  generated_by: fullReport.generated_by,
+  source_navigation_path: fullReport.source_navigation_path,
+  source_navigation_sha256: fullReport.source_navigation_sha256,
+  source_navigation_summary: fullReport.source_navigation_summary,
+  scope: fullReport.scope,
+  field_definitions: fullReport.field_definitions,
+  summary: fullReport.summary,
+  field_coverage: Object.fromEntries(Object.entries(fullReport.field_coverage).map(([field, value]) => [field, {
+    sources_with_field: value.sources_with_field,
+    sources_missing_field: value.sources_missing_field,
+    coverage_percent: value.coverage_percent,
+  }])),
+  provenance_bands: fullReport.provenance_bands,
+  licence_status: { counts: fullReport.licence_status.counts },
+  redistribution_rights_status: { counts: fullReport.redistribution_rights_status.counts },
+  version_or_edition_status: { counts: fullReport.version_or_edition_status.counts },
+  retrieval_date: { missing_count: fullReport.retrieval_date.missing_source_ids.length },
+  unresolved_references: {
+    total_occurrences: fullReport.unresolved_references.total_occurrences,
+    by_source_id: fullReport.unresolved_references.by_source_id,
+  },
+  missing_local_targets: fullReport.missing_local_targets,
+  local_target_problem_count: fullReport.local_target_problems.length,
+  invalid_external_link_count: fullReport.invalid_external_links.length,
+  duplicate_dois: fullReport.duplicate_dois.map(({ entries, ...rest }) => rest),
+  duplicate_titles: fullReport.duplicate_titles,
+  parse_issues: fullReport.parse_issues,
+  limitations: fullReport.limitations,
+  detailed_report_note: 'Per-source records and full gap lists are produced in memory by provenance-audit-lib.mjs; this committed summary is bounded for review.',
+};
 
 const json = JSON.stringify(report, null, 2) + '\n';
 const summary = report.summary;
@@ -67,5 +99,5 @@ if (check) {
 } else {
   writeFileSync(output, json);
   writeFileSync(markdown, md);
-  console.log(`Provenance coverage written: ${summary.registered_sources} sources, ${summary.sources_missing_licence_metadata} missing licence metadata, ${summary.sources_missing_redistribution_rights_metadata} missing rights metadata, ${summary.unresolved_source_ids} missing unresolved source IDs.`);
+  console.log(`Provenance coverage written: ${summary.registered_sources} sources, ${summary.sources_missing_licence_metadata} missing licence metadata, ${summary.sources_missing_redistribution_rights_metadata} missing rights metadata, ${summary.unresolved_source_ids.length} unresolved source IDs.`);
 }
