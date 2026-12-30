@@ -1,6 +1,8 @@
 // Read-only provenance and licensing coverage audit.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
+import { verifyNavigationDetail } from './provenance-counts.mjs';
 import { auditProvenance } from './provenance-audit-lib.mjs';
 
 const args = process.argv.slice(2);
@@ -10,6 +12,21 @@ const output = 'data/quality/provenance-coverage.json';
 const markdown = 'data/quality/provenance-coverage.md';
 const navigationBytes = readFileSync(input);
 const navigation = JSON.parse(navigationBytes.toString('utf8'));
+// Pin local paths instead of opening arbitrary locations from the index.
+const detailPath = 'data/indexes/source-navigation-occurrences.json.gz';
+const registryPath = 'data/registries/sources.yaml';
+function readBoundFile(path, descriptor) {
+  if (descriptor?.path !== path) throw new Error('Missing or unexpected input path for ' + path);
+  const bytes = readFileSync(path);
+  if (createHash('sha256').update(bytes).digest('hex') !== descriptor.sha256) {
+    throw new Error('Input digest mismatch for ' + path);
+  }
+  return bytes;
+}
+readBoundFile(registryPath, navigation.registry);
+const detailBytes = readBoundFile(detailPath, navigation.detail_index);
+const detail = JSON.parse(gunzipSync(detailBytes).toString('utf8'));
+verifyNavigationDetail(navigation, detail);
 const fullReport = auditProvenance(navigation, { sourceNavigationPath: input });
 fullReport.source_navigation_sha256 = createHash('sha256').update(navigationBytes).digest('hex');
 const report = {
@@ -18,6 +35,8 @@ const report = {
   source_navigation_path: fullReport.source_navigation_path,
   source_navigation_sha256: fullReport.source_navigation_sha256,
   source_navigation_summary: fullReport.source_navigation_summary,
+  source_navigation_detail_sha256: navigation.detail_index.sha256,
+  source_registry_sha256: navigation.registry.sha256,
   scope: fullReport.scope,
   field_definitions: fullReport.field_definitions,
   summary: fullReport.summary,
@@ -33,6 +52,7 @@ const report = {
   retrieval_date: { missing_count: fullReport.retrieval_date.missing_source_ids.length },
   unresolved_references: {
     total_occurrences: fullReport.unresolved_references.total_occurrences,
+    total_groups: fullReport.unresolved_references.total_groups,
     by_source_id: fullReport.unresolved_references.by_source_id,
   },
   missing_local_targets: fullReport.missing_local_targets,
@@ -57,7 +77,7 @@ This read-only audit summarises provenance metadata coverage in the generated so
 - Registered sources: ${summary.registered_sources}
 - Cited sources: ${summary.cited_sources}
 - Uncited sources: ${summary.uncited_sources}
-- Total citation occurrences: ${summary.total_usage_occurrences}
+- Resolved navigation mentions: ${summary.total_usage_occurrences} in ${summary.total_usage_groups} groups
 - Complete provenance band: ${summary.complete_provenance_band}
 - Partial provenance band: ${summary.partial_provenance_band}
 - Minimal provenance band: ${summary.minimal_provenance_band}
@@ -72,10 +92,12 @@ This read-only audit summarises provenance metadata coverage in the generated so
 - Missing retrieval/access date: ${summary.sources_missing_retrieval_or_access_date}
 - Sources with invalid external links: ${summary.sources_with_invalid_external_links}
 - Sources with local target problems: ${summary.sources_with_local_target_problems}
-- Unresolved source IDs: ${summary.unresolved_source_ids.length} (${summary.unresolved_reference_occurrences} occurrences)
+- Unresolved source IDs: ${summary.unresolved_source_ids.length} (${summary.unresolved_reference_occurrences} mentions in ${summary.unresolved_reference_groups} groups)
 - Duplicate DOI groups: ${summary.duplicate_doi_groups} (${summary.duplicate_doi_groups_without_complete_justification} without complete justification)
 - Duplicate title groups: ${summary.duplicate_title_groups}
 - Parse issues: ${summary.parse_issue_count}
+
+Navigation groups combine repeated references in one file for a given source. Mentions include intake records and documentation. They do not measure the number of scientific claims.
 
 ## Field coverage
 
