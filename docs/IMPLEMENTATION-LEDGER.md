@@ -3,6 +3,19 @@
 Tooling-only ledger. Scientific content is tracked by its own records;
 this file tracks project-management/build artifacts only.
 
+## 2026-12-30 — MAT-PROV-001 provenance audit and count reconciliation
+
+The initial audit at `27eab3cc` failed validation in run `52803236016`.
+PR #21 restored validation at `0f418d04` in run `52813805493`.
+Both runs predate the count correction. MAT-QA-002 remains a separate assessment.
+
+The follow-up checks compact groups against exact file and reference counts before
+writing the bounded summaries. The original index contains 91,858 resolved
+mentions in 4,791 groups and 195 unresolved mentions in 86 groups for 44 IDs.
+These are navigation counts across intake and authored records. Metadata
+presence alone establishes neither scientific accuracy nor permission to reuse.
+No scientific record, source accession or rights decision was changed.
+
 ## 2026-12-30 — acceptance-rating methodology audit
 
 Separated production qualification from the legacy five-gate summary (schema 2.0.0). The rating now exposes subsystem states, `independence: NOT_INDEPENDENT`, `overall.production_ready: false`, `verified_implementation_fraction: null`, and explicit NOT_ESTABLISHED limits. Scientific data is BLOCKED; reader acceptance is LOCAL_PASS only on self-attested browser evidence; accessibility and performance are PARTIAL; security, interoperability and publication are NOT_ESTABLISHED. Added pure evaluation code and four regression tests; regenerated the rating and derived indexes. No scientific data or independent-verification claim changed.

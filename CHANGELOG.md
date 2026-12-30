@@ -6,6 +6,12 @@ All significant changes to the Materials Atlas Table Codex are recorded here.
 
 # Unreleased
 
+## 30 December 2026 — provenance coverage (MAT-PROV-001)
+
+- Recorded the metadata audit, its freshness check and the distinction between coverage and permission. MAT-QA-002 retains the separate production qualification assessment.
+- Counted repeated source mentions within each navigation group and cross-checked the groups against the compressed occurrence index. Field coverage now uses two decimal places where needed.
+- Preserved the source registry, intake and scientific records. Link availability, reuse rights and scientific accuracy remain unverified.
+
 ## 30 December 2026 — acceptance-rating methodology audit
 
 - Separated the legacy five-gate reader/engineering summary from subsystem production qualification in `data/quality/acceptance-rating.json` (schema 2.0.0): scientific data is BLOCKED; reader acceptance is LOCAL_PASS only on self-attested evidence; accessibility and performance remain PARTIAL; security, interoperability and publication remain NOT_ESTABLISHED.
