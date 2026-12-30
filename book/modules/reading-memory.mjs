@@ -1,7 +1,7 @@
 /* MAT Reader: Reading memory — positions, history, bookmarks, notes. */
 import { storage } from "./storage.mjs";
 import { prepareReaderBackup, READER_BACKUP_STORES } from "./reader-backup.mjs";
-import { chapterBookmarkMatches } from "./saved-navigation.mjs";
+import { chapterBookmarkMatches, favoriteNumber } from "./saved-navigation.mjs";
 
 const MAX_HISTORY = 50;
 const MAX_SEARCH_HISTORY = 20;
@@ -228,6 +228,42 @@ export async function removeFavorite(recordNumber) {
 export async function getFavorites() {
   return storage.getAll("favorites");
 }
+
+export async function isRecordFavorited(recordNumber) {
+  const number=favoriteNumber(recordNumber);
+  if (!number) return false;
+  return (await storage.getAll("favorites")).some(f=>favoriteNumber(f.recordNumber)===number);
+}
+
+// Treat the numeric, padded and MAT-prefixed variants as one logical record,
+// while preserving the original key types of old imports until removal.
+async function changeRecordFavorite(recordNumber, toggle) {
+  const number=favoriteNumber(recordNumber);
+  if (!number) throw new Error("Invalid favorite record");
+  const db=await storage.openDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction("favorites","readwrite");
+    const store=tx.objectStore("favorites");
+    const request=store.getAll();
+    let marked=false,failure;
+    tx.oncomplete=()=>resolve(marked);
+    tx.onabort=()=>reject(failure || tx.error || new Error("Favorite transaction aborted"));
+    request.onsuccess=()=>{
+      try {
+        const matches=request.result.filter(f=>favoriteNumber(f.recordNumber)===number);
+        marked=toggle && matches.length===0;
+        if (marked) store.add({recordNumber:number,addedAt:new Date().toISOString()});
+        else for (const match of matches) store.delete(match.recordNumber);
+      } catch(error) {
+        failure=error;
+        try {tx.abort();} catch {reject(error);}
+      }
+    };
+  });
+}
+export const toggleRecordFavorite=number=>changeRecordFavorite(number,true);
+export const removeRecordFavorite=number=>changeRecordFavorite(number,false);
+
 
 /* --- Export / Import --- */
 export async function exportReaderData() {

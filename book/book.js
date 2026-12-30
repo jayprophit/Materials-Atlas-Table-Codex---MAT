@@ -2,7 +2,7 @@
 import "./offline-policy.js";
 import { createTocPreferences } from "./modules/toc-preferences.mjs";
 import { createReaderPreferences, createSuggestionStorage } from "./modules/reader-preferences.mjs";
-import { resolveFavorite } from "./modules/saved-navigation.mjs";
+import { favoriteNumber, resolveFavorite } from "./modules/saved-navigation.mjs";
 import { createReadingPositionTracker, scrollPercent, scrollTarget } from "./modules/reading-position.mjs";
 import {
   esc, canonicalId, route, parseRoute, recordOf, laneLabels,
@@ -14,7 +14,7 @@ import {
   addNote, updateNote, deleteNote, getNotes,
   addHighlight, removeHighlight, getHighlights,
   addSearchHistory, getSearchHistory,
-  setPref, getPref, addFavorite, removeFavorite, getFavorites,
+  setPref, getPref, removeFavorite, getFavorites, isRecordFavorited, toggleRecordFavorite, removeRecordFavorite,
   exportReaderData, importReaderData, clearTemporaryCache, clearReadingPreferences, deleteAllData,
 } from "./modules/reading-memory.mjs";
 import { initSearch as initSearchMod } from "./modules/search.mjs";
@@ -552,6 +552,7 @@ async function showChapter(id, anchor) {
   requestedAnchor = anchor || "";
   currentId = doc.id;
   updateBookmarkBtn();
+  updateFavoriteBtn();
   reportProgress(0);
   goToScrollTop(0);
   markActive();
@@ -630,6 +631,7 @@ async function showChapter(id, anchor) {
      a newer route or user scrolling always wins over delayed storage. */
   addToHistory(doc.id, doc.title, recordOf(doc.id)?.number || null).catch(() => {});
   updateBookmarkBtn();
+  updateFavoriteBtn();
   if (!requestedAnchor) {
     const revision = routeRevision;
     const initialTop = scrollElement().scrollTop;
@@ -657,6 +659,7 @@ function showCover() {
   cancelSpeech();
   syncSpeechButton();
   updateBookmarkBtn();
+  updateFavoriteBtn();
   markActive();
   $("content").hidden = true;
   $("cover").hidden = false;
@@ -1778,6 +1781,54 @@ async function updateBookmarkBtn() {
   }
 }
 
+// A favorite belongs to a canonical published record, not the current
+// chapter's subpage or document path.
+let favoriteRevision=0;
+const pendingFavorites=new Set();
+function currentFavoriteNumber() {
+  if (!chapterReady || !currentId) return null;
+  const number=recordOf(currentId)?.number;
+  if (!number || !resolveFavorite(number,elements,id=>byId.has(id)).chapter) return null;
+  return number;
+}
+function showFavoriteState(button,marked,disabled) {
+  button.textContent=marked ? "♥ Favorited record" : "♡ Favorite record";
+  button.setAttribute("aria-pressed",String(marked));
+  button.setAttribute("aria-disabled",String(disabled));
+  button.title=marked ? "Remove this record from favorites" : "Favorite this record";
+}
+async function updateFavoriteBtn() {
+  const button=$("favorite-btn"), number=currentFavoriteNumber(), revision=++favoriteRevision;
+  if (!button) return;
+  button.hidden=!number;
+  if (!number) {showFavoriteState(button,false,true);return;}
+  button.setAttribute("aria-disabled","true");
+  try {
+    const marked=await isRecordFavorited(number);
+    if (revision!==favoriteRevision || number!==currentFavoriteNumber()) return;
+    showFavoriteState(button,marked,pendingFavorites.has(number));
+  } catch {
+    if (revision!==favoriteRevision || number!==currentFavoriteNumber()) return;
+    showFavoriteState(button,false,true);
+    say("Favorites are unavailable in this browser.");
+  }
+}
+function initFavorites() {
+  const button=$("favorite-btn");
+  button.addEventListener("click",async()=>{
+    const number=currentFavoriteNumber();
+    if (!number || pendingFavorites.has(number) || button.getAttribute("aria-disabled")==="true") return;
+    pendingFavorites.add(number);
+    button.setAttribute("aria-disabled","true");
+    try {
+      const marked=await toggleRecordFavorite(number);
+      if (number===currentFavoriteNumber()) say(marked?"Record favorited.":"Record removed from favorites.");
+      await renderMyReading();
+    } catch {if (number===currentFavoriteNumber()) say("Could not change favorite.");}
+    finally {pendingFavorites.delete(number);await updateFavoriteBtn();}
+  });
+}
+
 function initBookmarks() {
   const button=$("bookmark-btn");
   button?.addEventListener("click",async()=>{
@@ -1936,6 +1987,7 @@ function initDataManagement() {
       renderMyReading();
       renderCoverHistory();
       updateBookmarkBtn();
+      updateFavoriteBtn();
     } catch (err) {
       alert("Import failed: " + err.message);
     }
@@ -1963,6 +2015,7 @@ function initDataManagement() {
     renderMyReading();
     renderCoverHistory();
     updateBookmarkBtn();
+    updateFavoriteBtn();
   });
 }
 
@@ -2097,10 +2150,14 @@ async function renderMyReading() {
       empty.textContent="No favorites yet.";
       favList.appendChild(empty);
     }
+    const shownFavorites=new Set();
     for (const favorite of favs) {
+      const number=favoriteNumber(favorite.recordNumber);
       const row=document.createElement("div");
       row.className="favorite-entry";
       const target=resolveFavorite(favorite.recordNumber,elements,id=>byId.has(id));
+      if (target.chapter && shownFavorites.has(number)) continue;
+      if (target.chapter) shownFavorites.add(number);
       const link=document.createElement(target.chapter?"a":"span");
       if (target.chapter) link.href=route(target.chapter);
       else link.title="Record unavailable in this edition";
@@ -2112,9 +2169,12 @@ async function renderMyReading() {
       remove.onclick=async()=>{
         remove.disabled=true;
         try {
-          // Retain the original IndexedDB key type (legacy numeric IDs).
-          await removeFavorite(favorite.recordNumber);
+          // Published aliases represent one logical record; unavailable
+          // imports remain removable using their original typed key.
+          if (target.chapter) await removeRecordFavorite(number);
+          else await removeFavorite(favorite.recordNumber);
           await renderMyReading();
+          await updateFavoriteBtn();
           say("Favorite removed.");
         } catch {remove.disabled=false;say("Could not remove favorite.");}
       };
@@ -2187,6 +2247,7 @@ async function loadChartData() {
   safeInit(initAtlas, "initAtlas");
   safeInit(initScrollSave, "initScrollSave");
   safeInit(initBookmarks, "initBookmarks");
+  safeInit(initFavorites, "initFavorites");
   safeInit(initHighlights, "initHighlights");
   safeInit(initNotes, "initNotes");
   safeInit(initDataManagement, "initDataManagement");
