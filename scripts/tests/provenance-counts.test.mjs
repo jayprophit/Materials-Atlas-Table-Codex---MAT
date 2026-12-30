@@ -88,7 +88,7 @@ test('equal totals cannot conceal transfers between paths or changes to referenc
   assert.throws(() => verifyNavigationDetail(nav, detail), /Occurrence group mismatch/);
 });
 
-test('juplicate, absent and misclassified groups fail verification', () => {
+test('duplicate, absent and misclassified groups fail verification', () => {
   const { nav, detail } = fixture();
   nav.unresolved_references[1].source_id = 'SRC-000003';
   assert.throws(() => verifyNavigationDetail(nav, detail), /Invalid reference/);
