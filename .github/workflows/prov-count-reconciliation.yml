@@ -1,0 +1,43 @@
+name: Temporary MAT provenance count reconciliation
+
+on:
+  push:
+
+permissions:
+  contents: write
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run provenance unit tests
+        run: node --test scripts/tests/provenance*.test.mjs
+      - name: Apply documentation draft and regenerate derived outputs
+        run: |
+          set -euo pipefail
+          git apply .github/prov-docs.patch
+          git rm -q .github/prov-docs.patch
+          npm run audit:provenance
+          npm run validate:provenance
+          npm run prepare:studio
+          npm run audit:provenance
+          npm run validate:provenance
+          npm run validate
+          npm run validate:elements
+          npm test
+          python3 .github/check-cli.py . | tee /tmp/cli-controls.log
+          git rm -q .github/check-cli.py .github/workflows/prov-count-reconciliation.yml
+          git add -A
+          git diff --cached --check
+          git status --short
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Reconcile provenance counts and regenerate derived outputs"
+          git push
