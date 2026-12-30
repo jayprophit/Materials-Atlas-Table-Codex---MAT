@@ -1,0 +1,25 @@
+name: Temporary derived index refresh
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Regenerate derived publication and book indexes
+        run: npm run prepare:studio
+      - name: Commit refreshed derived files and remove this workflow
+        run: |
+          git rm .github/workflows/regen.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Refresh derived book and publication indexes"
+          git push
