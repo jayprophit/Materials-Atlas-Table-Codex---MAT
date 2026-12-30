@@ -79,6 +79,8 @@ function clearTranslation() {
   syncTranslationButton();
 }
 const readingPosition = createReadingPositionTracker({save: savePosition});
+let clearingReaderData=false, searchController=null;
+const historyWrites=new Set();
 const scrollElement = () => document.scrollingElement || document.documentElement;
 const reportProgress = percent => { $("progress").style.width = percent + "%"; };
 const goToScrollTop = top => window.scrollTo({top, left: 0, behavior: "instant"});
@@ -625,11 +627,15 @@ async function showChapter(id, anchor) {
   // A new chapter starts at its beginning unless an explicit section exists.
   goToScrollTop(0);
   if (!requestedAnchor || !focusAnchor(requestedAnchor)) $("reader").focus({ preventScroll: true });
-  readingPosition.enter(doc.id, scrollElement());
+  if (!clearingReaderData) readingPosition.enter(doc.id, scrollElement());
   reportProgress(scrollPercent(scrollElement()) ?? 0);
   /* Reading memory: record history + restore position. An explicit section,
      a newer route or user scrolling always wins over delayed storage. */
-  addToHistory(doc.id, doc.title, recordOf(doc.id)?.number || null).catch(() => {});
+  if (!clearingReaderData) {
+    const write=addToHistory(doc.id,doc.title,recordOf(doc.id)?.number||null);
+    historyWrites.add(write);
+    write.catch(()=>{}).finally(()=>historyWrites.delete(write));
+  }
   updateBookmarkBtn();
   updateFavoriteBtn();
   if (!requestedAnchor) {
@@ -637,7 +643,7 @@ async function showChapter(id, anchor) {
     const initialTop = scrollElement().scrollTop;
     getPosition(doc.id).then((pos) => {
       const scroller = scrollElement();
-      if (request !== chapterRequest || revision !== routeRevision || requestedAnchor ||
+      if (clearingReaderData || request !== chapterRequest || revision !== routeRevision || requestedAnchor ||
           readingPosition.hasChanged() || Math.abs(scroller.scrollTop - initialTop) > 1) return;
       if (pos && Number.isFinite(pos.scrollPct)) {
         goToScrollTop(scrollTarget(scroller, pos.scrollPct));
@@ -684,7 +690,7 @@ function routeFromHash() {
 /* ---------- search ---------- */
 /* ---------- search (delegated to modules/search.mjs) ---------- */
 function initSearch() {
-  initSearchMod({ $, searchDocs, related, flat, route: (id) => route(id), onHistoryChanged: renderMyReading });
+  searchController=initSearchMod({ $, searchDocs, related, flat, route: (id) => route(id), onHistoryChanged: renderMyReading });
 }
 
 /* ---------- studio: speech + translation ---------- */
@@ -2071,14 +2077,35 @@ function initDataManagement() {
     else alert("Reading controls reset for this page, but some browser preferences could not be cleared. Saved reading data was not deleted.");
   });
   $("delete-all-btn")?.addEventListener("click", async () => {
-    if (!confirm("DELETE ALL saved data? This cannot be undone.")) return;
-    if (!confirm("Are you absolutely sure?")) return;
-    await deleteAllData();
-    alert("All data deleted.");
-    renderMyReading();
-    renderCoverHistory();
-    updateBookmarkBtn();
-    updateFavoriteBtn();
+    if (clearingReaderData) return;
+    if (!confirm("Delete saved notes, highlights, bookmarks, favorites, reading/search history and private suggestions? Display preferences and the offline book will be kept. Copy suggestions and export a backup first if needed.")) return;
+    if (!confirm("This cannot be undone. Close any other reader tabs first, as active tabs may save new data. Continue?")) return;
+    clearingReaderData=true;
+    const app=$("app"), previousInert=app.inert;
+    app.inert=true;
+    let cleared=false;
+    try {
+      // Stop delayed producers and wait for writes already in flight before
+      // the atomic IndexedDB clear. Moving to the cover avoids making a new
+      // reading position from a still-open chapter after deletion.
+      await Promise.all([readingPosition.discard(),searchController?.pauseAndDrain(),Promise.allSettled([...historyWrites])]);
+      await deleteAllData();
+      cleared=true;
+      const suggestionsCleared=suggestions.clear();
+      noteDrafts.clear();
+      location.hash="#cover";
+      showCover();
+      await Promise.all([renderMyReading(),renderCoverHistory(),updateBookmarkBtn(),updateFavoriteBtn()]);
+      alert(suggestionsCleared ? "Saved reading data and suggestions deleted."
+        : "Saved reading data deleted, but browser suggestions could not be cleared.");
+    } catch {
+      alert("Could not complete deletion. Saved data may remain; please try again.");
+    } finally {
+      clearingReaderData=false;
+      searchController?.resume();
+      app.inert=previousInert;
+      if (!cleared && chapterReady && currentId) readingPosition.enter(currentId,scrollElement());
+    }
   });
 }
 

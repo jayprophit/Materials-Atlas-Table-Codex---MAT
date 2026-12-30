@@ -66,5 +66,8 @@ export function createSuggestionStorage(storage=()=>localStorage) {
     try { storage().setItem(SUGGESTIONS_KEY,JSON.stringify(current.data)); return true; }
     catch { return false; }
   }
-  return {read,append};
+  function clear() {
+    try {storage().removeItem(SUGGESTIONS_KEY);return true;} catch {return false;}
+  }
+  return {read,append,clear};
 }

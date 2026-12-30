@@ -39,6 +39,14 @@ export function createReadingPositionTracker({
     return result;
   }
 
+  // Deletion must not flush a pending sample after the user's clear.
+  // Already-queued writes drain before the clear transaction starts.
+  function discard() {
+    if (timer!==null) cancel(timer);
+    timer=null;pending=null;chapterId=null;last=null;changed=false;
+    return writes.catch(()=>{});
+  }
+
   function enter(id, metrics) {
     void leave().catch(() => {});
     chapterId = id;
@@ -61,5 +69,5 @@ export function createReadingPositionTracker({
   // Restore changes the viewport programmatically before the scroll event;
   // it must not be treated as a new user reading position.
   function rebase(metrics) { last = scrollPercent(metrics); }
-  return { enter, leave, observe, flush, rebase, hasChanged: () => changed };
+  return { enter, leave, observe, flush, discard, rebase, hasChanged: () => changed };
 }
