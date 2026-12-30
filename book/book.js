@@ -9,7 +9,7 @@ import {
   renderDocument, searchDocuments, snippet,
 } from "./reader-core.mjs";
 import {
-  savePosition, getPosition, addToHistory, getHistory, getLastChapter,
+  savePosition, getPosition, addToHistory, getHistory,
   removeBookmark, getBookmarks, isChapterBookmarked, toggleChapterBookmark,
   addNote, updateNote, deleteNote, getNotes,
   addHighlight, removeHighlight, getHighlights,
@@ -1706,9 +1706,13 @@ function timeAgo(iso) {
   return `${Math.floor(ms / 86400000)}d ago`;
 }
 
+let coverHistoryRevision=0;
 async function renderCoverHistory() {
+  const revision=++coverHistoryRevision;
   try {
-    const last = await getLastChapter();
+    const hist = await getHistory();
+    if (revision!==coverHistoryRevision) return;
+    const last = hist[0];
     const contEl = $("continue-reading");
     const listEl = $("continue-list");
     if (last) {
@@ -1717,7 +1721,6 @@ async function renderCoverHistory() {
     } else {
       contEl.hidden = true;
     }
-    const hist = await getHistory();
     const recEl = $("recently-read");
     const recList = $("recent-list");
     if (hist.length > 1) {
