@@ -547,6 +547,8 @@ async function showChapter(id, anchor) {
   leaveReadingPosition();
   const request=++chapterRequest;
   chapterReady = false;
+  closeNoteEditor();
+  syncNoteButton();
   requestedAnchor = anchor || "";
   currentId = doc.id;
   updateBookmarkBtn();
@@ -615,6 +617,7 @@ async function showChapter(id, anchor) {
   }
   say(`Opened ${doc.title}`);
   chapterReady = true;
+  syncNoteButton();
   syncTranslationButton();
   syncSpeechButton();
   // The reader scrolls the document, not the unconstrained #reader element.
@@ -646,6 +649,8 @@ function showCover() {
   leaveReadingPosition();
   chapterRequest++;
   chapterReady = false;
+  closeNoteEditor();
+  syncNoteButton();
   requestedAnchor = "";
   currentId = "";
   clearTranslation();
@@ -1815,6 +1820,75 @@ function captureHighlight() {
   return { chapterId: currentId, text, range: anchor ? {anchor} : null };
 }
 
+// Drafts remain chapter-scoped while the page is open; only explicit Save
+// writes to the private reader database.
+const noteDrafts = new Map();
+const pendingNotes = new Set();
+let noteChapter = null;
+let noteEditorRevision = 0;
+function syncNoteButton() {
+  const button = $("add-note-btn");
+  if (button) button.disabled = !chapterReady || !currentId || pendingNotes.has(currentId);
+}
+function closeNoteEditor({discard=false}={}) {
+  const dialog = $("note-dialog");
+  if (noteChapter) {
+    if (discard) noteDrafts.delete(noteChapter);
+    else noteDrafts.set(noteChapter,$("note-draft").value);
+  }
+  noteChapter = null;
+  noteEditorRevision++;
+  if (dialog?.open) dialog.close();
+}
+function initNotes() {
+  const dialog = $("note-dialog"), input = $("note-draft"), status = $("note-status"), save = $("save-note-btn"), cancel=$("cancel-note-btn");
+  $("add-note-btn").addEventListener("click", () => {
+    if (!chapterReady || !currentId || pendingNotes.has(currentId)) return;
+    noteChapter = currentId;
+    noteEditorRevision++;
+    $("note-chapter").textContent = byId.get(noteChapter)?.title || noteChapter;
+    input.value = noteDrafts.get(noteChapter) || "";
+    input.disabled = false;
+    save.disabled = false;
+    cancel.disabled = false;
+    status.textContent = "";
+    dialog.showModal();
+    input.focus();
+  });
+  cancel.addEventListener("click",()=>{if (!pendingNotes.has(noteChapter)) closeNoteEditor({discard:true});});
+  dialog.addEventListener("cancel",event=>{
+    event.preventDefault();
+    if (!pendingNotes.has(noteChapter)) closeNoteEditor({discard:true});
+  });
+  $("note-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    const id=noteChapter, revision=noteEditorRevision, text=input.value.trim();
+    if (!id || id!==currentId || !chapterReady || pendingNotes.has(id)) return;
+    if (!text) {status.textContent="Enter a note before saving.";input.focus();return;}
+    const title=byId.get(id)?.title,record=recordOf(id)?.number||null;
+    pendingNotes.add(id);
+    input.disabled=true;save.disabled=true;cancel.disabled=true;
+    status.textContent="Saving note…";
+    syncNoteButton();
+    try {
+      await addNote(id,text,title,record);
+      noteDrafts.delete(id);
+      if (noteChapter===id && noteEditorRevision===revision) closeNoteEditor({discard:true});
+      await renderMyReading();
+      say("Note saved in My Reading.");
+    } catch {
+      if (noteChapter===id && noteEditorRevision===revision) {
+        status.textContent="Could not save note. Your draft is still here.";
+        input.disabled=false;save.disabled=false;cancel.disabled=false;
+        input.focus();
+      } else say("Could not save note. Reopen its chapter to retry your draft.");
+    } finally {
+      pendingNotes.delete(id);
+      syncNoteButton();
+    }
+  });
+}
+
 function initHighlights() {
   const button = $("highlight-btn");
   if (!button) return;
@@ -1941,15 +2015,40 @@ async function renderMyReading() {
     }
 
     const notesList = $("notes-list");
-    if (notes.length) {
-      notesList.innerHTML = notes.map((n) =>
-        `<div class="note-entry"><a href="${route(n.chapterId)}"><strong>${esc(n.heading || n.chapterId)}</strong><span class="note-text">${esc(n.text)}</span></a><button data-note="${esc(n.id)}" title="Delete">✕</button></div>`
-      ).join("");
-      notesList.querySelectorAll("button[data-note]").forEach((btn) => {
-        btn.onclick = async () => { await deleteNote(btn.dataset.note); renderMyReading(); };
-      });
-    } else {
-      notesList.innerHTML = `<p class="empty-note">No notes yet.</p>`;
+    notesList.replaceChildren();
+    if (!notes.length) {
+      const empty=document.createElement("p");
+      empty.className="empty-note";
+      empty.textContent="No notes yet.";
+      notesList.appendChild(empty);
+    }
+    for (const note of notes) {
+      const row=document.createElement("div");
+      row.className="note-entry saved-note-entry";
+      const doc=byId.get(canonicalId(note.chapterId));
+      const destination=document.createElement(doc?"a":"span");
+      if (doc) destination.href=route(doc.id);
+      else destination.title="Chapter unavailable in this edition";
+      destination.style.minWidth="0";
+      const title=document.createElement("strong");
+      title.textContent=note.heading || doc?.title || note.chapterId;
+      const text=document.createElement("span");
+      text.className="note-text";
+      text.style.whiteSpace="pre-wrap";
+      text.style.maxWidth="100%";
+      text.style.overflowWrap="anywhere";
+      text.textContent=note.text;
+      destination.append(title,text);
+      const remove=document.createElement("button");
+      remove.textContent="✕";
+      remove.setAttribute("aria-label","Remove saved note");
+      remove.onclick=async()=>{
+        remove.disabled=true;
+        try {await deleteNote(note.id);await renderMyReading();say("Saved note removed.");}
+        catch {remove.disabled=false;say("Could not remove saved note.");}
+      };
+      row.append(destination,remove);
+      notesList.appendChild(row);
     }
 
     const excerpts = highlights.sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -2089,6 +2188,7 @@ async function loadChartData() {
   safeInit(initScrollSave, "initScrollSave");
   safeInit(initBookmarks, "initBookmarks");
   safeInit(initHighlights, "initHighlights");
+  safeInit(initNotes, "initNotes");
   safeInit(initDataManagement, "initDataManagement");
   safeInit(initCitations, "initCitations");
   safeInit(initReadingModes, "initReadingModes");
