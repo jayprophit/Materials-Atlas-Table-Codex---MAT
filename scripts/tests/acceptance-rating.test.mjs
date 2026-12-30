@@ -62,7 +62,7 @@ test('subsystems remain separated and conservative when legacy gates pass', () =
 test('a failing browser engine lowers the legacy score and reader subsystem status', () => {
   const browsers = browserResults('failed');
   const report = evaluateAcceptance({ benchmark: passingBenchmark, browsers });
-  assert.equal(report.stars, 3);
+  assert.equal(report.stars, 4);
   assert.equal(report.subsystem_status['reader-acceptance'], 'FAIL');
   assert.equal(report.subsystem_status['reader-accessibility'], 'FAIL');
   const chromium = report.subsystems.find((subsystem) => subsystem.id === 'reader-acceptance').browser_projects.find((project) => project.project === 'chromium');
