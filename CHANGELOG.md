@@ -6,6 +6,12 @@ All significant changes to the Materials Atlas Table Codex are recorded here.
 
 # Unreleased
 
+## 30 December 2026 — cross-browser reader qualification
+
+- Reran the reader qualification in Chromium, Firefox and WebKit on current main; all six checks passed, resolving the prior Firefox timeout recorded in the internal acceptance evidence.
+- Regenerated the internal five-gate engineering acceptance rating to 5/5. This remains a project-specific local engineering score, not an independent scientific, accessibility, or whole-product certification.
+- Added a dedicated cross-browser reader qualification workflow for `studio/reader-e2e/reader.spec.ts`.
+
 ## 10 September 2026 — advanced data and reader review
 
 - Reconciled both named Genesis conversations against existing paths; retained twelve complete missing research blocks in a source-recovery queue without duplicating the evaluated isotope catalogues.

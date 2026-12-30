@@ -3,6 +3,10 @@
 Tooling-only ledger. Scientific content is tracked by its own records;
 this file tracks project-management/build artifacts only.
 
+## 2026-12-30 — cross-browser reader qualification and acceptance rating
+
+Re-ran `studio/reader-e2e/reader.spec.ts` in Chromium, Firefox and WebKit on current main (Playwright 1.63): all six checks passed. Updated `data/quality/reader-browser-results.json` with the actual run and regenerated the internal five-gate acceptance rating at 5/5 (`data/quality/acceptance-rating.json`). Added a dedicated cross-browser qualification workflow for the reader spec. This is a local engineering score only; independent scientific review, real assistive-technology testing, production load, rights clearance and full publication certification remain open. No scientific content changed.
+
 ## 2026-10-13 — neutral Hydrogen universal bridge
 
 The [explicit atomic adapter](../scripts/mat-atomic.mjs) reuses Hydrogen's existing neutral atomic child and first-ionisation binding, retaining the reviewed NIST ASD 5.12 source row, hashes, theoretical classification and displayed uncertainty. An additive ATOM class and empty generic projection bring universal coverage to 192 objects. The existing owner ground-state locator supplies the reading reference while full state and unreported conditions remain unresolved. The separate read-only atom endpoint, validator and publication intake preserve the five-reading and material payloads. [The universal guide](02-data/12-Universal-Core-Stage-1.md) records the contract; exact tests, preservation, builds and independent review must be verified from the [current handoff](../MAT_CODEX_CONTINUATION_HANDOFF.md). No scientific owner/value/source/state identity or rights is added; task 130 and the Hydrogen domain remain partial.
