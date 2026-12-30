@@ -1,0 +1,87 @@
+name: Temporary QA-002 docs and qualification
+on:
+  push:
+permissions:
+  contents: write
+jobs:
+  qa002:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          review = Path('docs/09-production/05-Advanced-Data-and-Readiness-Review.md')
+          s = review.read_text()
+          start = s.index('## Five-star assessment rubric')
+          end = s.index('## Remaining release work')
+          replacement = '''## Acceptance rubric and production qualification separation
+
+          The [current assessment](../../data/quality/acceptance-rating.json) retains the original five local engineering gates for continuity:
+
+          1. Automated data and reader invariants pass.
+          2. Structural validators report no errors or warnings.
+          3. Local search p95 meets the stated 100 ms budget.
+          4. Selected reader content works in all three tested browser engines.
+          5. Cascading navigation, keyboard journeys and scoped automated accessibility checks pass in those engines.
+
+          One passing legacy gate still earns one legacy star, up to 5/5, but that summary applies only to the defined local reader/engineering scope. Acceptance schema 2.0.0 now reports each subsystem separately and records `independence: NOT_INDEPENDENT`, `overall.production_ready: false` and `verified_implementation_fraction: null`. Self-attested local evidence cannot establish independent scientific, accessibility, security, interoperability or production qualification.
+
+          | Subsystem | Reported status | Meaning |
+          |---|---|---|
+          | Engineering invariants | LOCAL_PASS when unit and structural checks pass | Local automated checks only |
+          | Reader acceptance | LOCAL_PASS when the three browser engines pass the scoped reader checks | Browser emulation, not physical-device qualification |
+          | Reader accessibility | PARTIAL when automated WCAG-tagged scans pass | Assistive-technology review remains NOT_ESTABLISHED |
+          | Performance | PARTIAL when local search latency passes | Real-user and production-load measurement remain NOT_ESTABLISHED |
+          | Scientific data | BLOCKED | Independent element review, claim/source audit and replication remain NOT_ESTABLISHED |
+          | Security | NOT_ESTABLISHED | No independent security review is recorded |
+          | Interoperability | NOT_ESTABLISHED | Proposed federation work is not working integration evidence |
+          | Publication | NOT_ESTABLISHED | Clean-checkout release, EPUB/Kindle opening, release metadata and tagged PDF/rights checks remain outstanding |
+
+          [Benchmark evidence](../../data/quality/benchmark.json) and [browser evidence](../../data/quality/reader-browser-results.json) retain actual results, including failures. The methodology is computed by `scripts/acceptance-rating-lib.mjs` and tested by `scripts/tests/acceptance-rating.test.mjs`.
+
+          '''
+          review.write_text(s[:start] + replacement + s[end:])
+
+          changelog = Path('CHANGELOG.md')
+          s = changelog.read_text()
+          marker = '## 30 December 2026 — cross-browser reader qualification'
+          assert marker in s
+          entry = '''## 30 December 2026 — acceptance-rating methodology audit
+
+          - Separated the legacy five-gate reader/engineering summary from subsystem production qualification in `data/quality/acceptance-rating.json` (schema 2.0.0): scientific data is BLOCKED; reader acceptance is LOCAL_PASS only on self-attested evidence; accessibility and performance remain PARTIAL; security, interoperability and publication remain NOT_ESTABLISHED.
+          - Added explicit `independence: NOT_INDEPENDENT`, `overall.production_ready: false` and `verified_implementation_fraction: null`; no independent verification is claimed.
+          - Refactored rating computation into `scripts/acceptance-rating-lib.mjs` and added `scripts/tests/acceptance-rating.test.mjs`.
+
+          '''
+          changelog.write_text(s.replace(marker, entry + marker, 1))
+
+          ledger = Path('docs/IMPLEMENTATION-LEDGER.md')
+          s = ledger.read_text()
+          marker = '## 2026-12-30 — cross-browser reader qualification and acceptance rating'
+          assert marker in s
+          entry = '''## 2026-12-30 — acceptance-rating methodology audit
+
+          Separated production qualification from the legacy five-gate summary (schema 2.0.0). The rating now exposes subsystem states, `independence: NOT_INDEPENDENT`, `overall.production_ready: false`, `verified_implementation_fraction: null`, and explicit NOT_ESTABLISHED limits. Scientific data is BLOCKED; reader acceptance is LOCAL_PASS only on self-attested browser evidence; accessibility and performance are PARTIAL; security, interoperability and publication are NOT_ESTABLISHED. Added pure evaluation code and four regression tests; regenerated the rating and derived indexes. No scientific data or independent-verification claim changed.
+
+          '''
+          ledger.write_text(s.replace(marker, entry + marker, 1))
+          print('updated acceptance review, changelog and ledger')
+          PY
+          node scripts/build-acceptance-rating.mjs
+          npm run prepare:studio
+          node --test scripts/tests/acceptance-rating.test.mjs
+          npm run validate
+          npm test
+          git rm .github/workflows/qa002-docs.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Audit acceptance rating and separate production qualification"
+          git push
