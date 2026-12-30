@@ -3,6 +3,10 @@
 Tooling-only ledger. Scientific content is tracked by its own records;
 this file tracks project-management/build artifacts only.
 
+## 2026-12-30 — acceptance-rating methodology audit
+
+Separated production qualification from the legacy five-gate summary (schema 2.0.0). The rating now exposes subsystem states, `independence: NOT_INDEPENDENT`, `overall.production_ready: false`, `verified_implementation_fraction: null`, and explicit NOT_ESTABLISHED limits. Scientific data is BLOCKED; reader acceptance is LOCAL_PASS only on self-attested browser evidence; accessibility and performance are PARTIAL; security, interoperability and publication are NOT_ESTABLISHED. Added pure evaluation code and four regression tests; regenerated the rating and derived indexes. No scientific data or independent-verification claim changed.
+
 ## 2026-12-30 — cross-browser reader qualification and acceptance rating
 
 Re-ran `studio/reader-e2e/reader.spec.ts` in Chromium, Firefox and WebKit on current main (Playwright 1.63): all six checks passed. Updated `data/quality/reader-browser-results.json` with the actual run and regenerated the internal five-gate acceptance rating at 5/5 (`data/quality/acceptance-rating.json`). Added a dedicated cross-browser qualification workflow for the reader spec. This is a local engineering score only; independent scientific review, real assistive-technology testing, production load, rights clearance and full publication certification remain open. No scientific content changed.

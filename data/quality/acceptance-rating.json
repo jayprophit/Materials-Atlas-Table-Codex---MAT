@@ -1,9 +1,11 @@
 {
-  "assessed_at": "2026-12-30T12:50:28.696Z",
-  "assessor": "Codex automated local assessment",
+  "schema_version": "2.0.0",
+  "assessed_at": "2026-12-30T13:55:51.579Z",
+  "assessor": "MAT automated local assessment (self-attested; not independent)",
   "rating_type": "INTERNAL-ENGINEERING-ACCEPTANCE",
-  "rubric_version": "1.0.0",
-  "method": "One star for each of five explicitly defined passing local gates; this rubric is project-specific, not an industry rating standard",
+  "independence": "NOT_INDEPENDENT",
+  "rubric_version": "2.0.0",
+  "method": "The legacy five-gate summary is retained for continuity and scores only its defined local engineering scope. Production qualification is reported separately by subsystem; self-attested local evidence cannot establish independent verification or production readiness.",
   "stars": 5,
   "maximum_stars": 5,
   "gates": [
@@ -15,7 +17,7 @@
     {
       "name": "Structural validation without errors or warnings",
       "passed": true,
-      "evidence": "benchmark.json: eight validation checks"
+      "evidence": "benchmark.json: validation checks"
     },
     {
       "name": "Local search latency budget",
@@ -33,17 +35,265 @@
       "evidence": "reader-browser-results.json: desktop/sidebar and mobile/cover scans; WCAG-tagged automated rules"
     }
   ],
+  "legacy_summary": {
+    "stars": 5,
+    "maximum_stars": 5,
+    "rubric_version": "1.0.0",
+    "gates": [
+      {
+        "name": "Automated data and reader invariants",
+        "passed": true,
+        "evidence": "benchmark.json: unit"
+      },
+      {
+        "name": "Structural validation without errors or warnings",
+        "passed": true,
+        "evidence": "benchmark.json: validation checks"
+      },
+      {
+        "name": "Local search latency budget",
+        "passed": true,
+        "evidence": "270 local samples; p95 33.59 ms; target 100 ms"
+      },
+      {
+        "name": "Reader content across three browser engines",
+        "passed": true,
+        "evidence": "reader-browser-results.json: Chromium, Firefox and WebKit"
+      },
+      {
+        "name": "Keyboard, cascading navigation and scoped automated accessibility",
+        "passed": true,
+        "evidence": "reader-browser-results.json: desktop/sidebar and mobile/cover scans; WCAG-tagged automated rules"
+      }
+    ],
+    "whole_product_rating": null
+  },
+  "subsystem_status": {
+    "engineering-invariants": "LOCAL_PASS",
+    "reader-acceptance": "LOCAL_PASS",
+    "reader-accessibility": "PARTIAL",
+    "performance": "PARTIAL",
+    "scientific-data": "BLOCKED",
+    "security": "NOT_ESTABLISHED",
+    "interoperability": "NOT_ESTABLISHED",
+    "publication": "NOT_ESTABLISHED"
+  },
+  "subsystems": [
+    {
+      "id": "engineering-invariants",
+      "title": "Automated invariants and structural validation",
+      "status": "LOCAL_PASS",
+      "independently_verified": false,
+      "gates": [
+        {
+          "name": "Automated data and reader invariants",
+          "passed": true,
+          "evidence": "benchmark.json: unit"
+        },
+        {
+          "name": "Structural validation without errors or warnings",
+          "passed": true,
+          "evidence": "benchmark.json: validation checks"
+        }
+      ],
+      "limitations": [
+        "Local self-attested benchmark; independent reproduction has not been established."
+      ]
+    },
+    {
+      "id": "reader-acceptance",
+      "title": "Reader browser and layout acceptance",
+      "status": "LOCAL_PASS",
+      "independently_verified": false,
+      "browser_run_at": "2026-12-30T06:03:59.283Z",
+      "browser_projects": [
+        {
+          "project": "chromium",
+          "tests_seen": 5,
+          "content_passed": true,
+          "navigation_accessibility_passed": true
+        },
+        {
+          "project": "firefox",
+          "tests_seen": 5,
+          "content_passed": true,
+          "navigation_accessibility_passed": true
+        },
+        {
+          "project": "webkit",
+          "tests_seen": 5,
+          "content_passed": true,
+          "navigation_accessibility_passed": true
+        }
+      ],
+      "gates": [
+        {
+          "name": "Reader content across three browser engines",
+          "passed": true,
+          "evidence": "reader-browser-results.json: Chromium, Firefox and WebKit"
+        },
+        {
+          "name": "Keyboard, cascading navigation and scoped automated accessibility",
+          "passed": true,
+          "evidence": "reader-browser-results.json: desktop/sidebar and mobile/cover scans; WCAG-tagged automated rules"
+        }
+      ],
+      "limitations": [
+        "Playwright browser emulation is not physical-device qualification.",
+        "Offline, touch, orientation and physical tablet qualification remain separate evidence."
+      ]
+    },
+    {
+      "id": "reader-accessibility",
+      "title": "Accessibility qualification",
+      "status": "PARTIAL",
+      "independently_verified": false,
+      "gates": [
+        {
+          "id": "scoped-automated-wcag-subset",
+          "status": "LOCAL_PASS"
+        },
+        {
+          "id": "assistive-technology-review",
+          "status": "NOT_ESTABLISHED"
+        }
+      ],
+      "limitations": [
+        "Automated WCAG-tagged checks do not replace assistive-technology testing."
+      ]
+    },
+    {
+      "id": "performance",
+      "title": "Performance and capacity",
+      "status": "PARTIAL",
+      "independently_verified": false,
+      "gates": [
+        {
+          "id": "local-search-latency-budget",
+          "status": "LOCAL_PASS"
+        },
+        {
+          "id": "real-user-core-web-vitals",
+          "status": "NOT_ESTABLISHED"
+        },
+        {
+          "id": "production-load-and-capacity",
+          "status": "NOT_ESTABLISHED"
+        }
+      ],
+      "limitations": [
+        "Local search timing is not real-user or production-load performance."
+      ]
+    },
+    {
+      "id": "scientific-data",
+      "title": "Scientific data completeness and accuracy",
+      "status": "BLOCKED",
+      "independently_verified": false,
+      "gates": [
+        {
+          "id": "independent-element-by-element-scientific-review",
+          "status": "NOT_ESTABLISHED"
+        },
+        {
+          "id": "claim-level-source-and-uncertainty-audit",
+          "status": "NOT_ESTABLISHED"
+        },
+        {
+          "id": "independent-replication",
+          "status": "NOT_ESTABLISHED"
+        }
+      ],
+      "limitations": [
+        "Structural record coverage and generated charts do not establish scientific accuracy or completeness."
+      ]
+    },
+    {
+      "id": "security",
+      "title": "Security and dependency posture",
+      "status": "NOT_ESTABLISHED",
+      "independently_verified": false,
+      "gates": [
+        {
+          "id": "dependency-audit-resolution",
+          "status": "NOT_ESTABLISHED"
+        },
+        {
+          "id": "independent-security-review",
+          "status": "NOT_ESTABLISHED"
+        }
+      ],
+      "limitations": [
+        "No independent security review is recorded for this assessment."
+      ]
+    },
+    {
+      "id": "interoperability",
+      "title": "Ecosystem interoperability",
+      "status": "NOT_ESTABLISHED",
+      "independently_verified": false,
+      "gates": [
+        {
+          "id": "published-federation-contracts",
+          "status": "NOT_ESTABLISHED"
+        },
+        {
+          "id": "cross-project-integration-tests",
+          "status": "NOT_ESTABLISHED"
+        }
+      ],
+      "limitations": [
+        "Proposed ecosystem work packages are not evidence of working integration."
+      ]
+    },
+    {
+      "id": "publication",
+      "title": "Publication and release artifacts",
+      "status": "NOT_ESTABLISHED",
+      "independently_verified": false,
+      "gates": [
+        {
+          "id": "clean-checkout-reproducibility",
+          "status": "NOT_ESTABLISHED"
+        },
+        {
+          "id": "epub-and-kindle-open-check",
+          "status": "NOT_ESTABLISHED"
+        },
+        {
+          "id": "release-metadata-and-known-limitations",
+          "status": "NOT_ESTABLISHED"
+        },
+        {
+          "id": "tagged-pdf-and-rights-review",
+          "status": "NOT_ESTABLISHED"
+        }
+      ],
+      "limitations": [
+        "Local build checks do not establish a production release."
+      ]
+    }
+  ],
+  "overall": {
+    "production_ready": false,
+    "verified_implementation_fraction": null,
+    "reason": "Independent scientific, accessibility, security, interoperability, device and publication evidence remains outstanding; self-attested local checks cannot establish production readiness."
+  },
   "source_runs": {
     "benchmark": "2026-09-26T18:47:39.315Z",
     "browsers": "2026-12-30T06:03:59.283Z"
   },
   "whole_product_rating": null,
   "independent_rating": null,
+  "verified_implementation_fraction": null,
   "not_established": [
     "Independent scientific review of all elements",
     "Complete advanced engineering and material-state data for every element",
+    "Physical tablet and phone qualification",
     "Real-user performance and production load",
-    "Screen-reader testing with disabled readers",
+    "Screen-reader and assistive-technology testing",
+    "Independent security review",
+    "Ecosystem federation integration tests",
     "Tagged PDF and visual rights clearance",
     "Independent industry certification or adoption rating"
   ]

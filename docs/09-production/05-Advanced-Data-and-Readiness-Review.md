@@ -40,9 +40,9 @@ All seven previously undescribed generated-model slots now have bounded text alt
 
 The tour now has a visible skip button on its welcome screen, a labelled dialog, keyboard focus containment and focus return. The tour launcher is separate from the brand link and has a 44-pixel minimum height. The test suite exercises cascading contents, saved desktop preference, narrow-screen keyboard operation, themes and selected reading routes in Chromium, Firefox and WebKit. Automated accessibility scans cover the open desktop sidebar and the mobile cover; they do not substitute for testing with actual assistive-technology users.
 
-## Five-star assessment rubric
+## Acceptance rubric and production qualification separation
 
-The [current acceptance score](../../data/quality/acceptance-rating.json) is an **internal engineering assessment**, calculated from five explicit gates:
+The [current assessment](../../data/quality/acceptance-rating.json) retains the original five local engineering gates for continuity:
 
 1. Automated data and reader invariants pass.
 2. Structural validators report no errors or warnings.
@@ -50,7 +50,20 @@ The [current acceptance score](../../data/quality/acceptance-rating.json) is an 
 4. Selected reader content works in all three tested browser engines.
 5. Cascading navigation, keyboard journeys and scoped automated accessibility checks pass in those engines.
 
-One passing gate earns one star. The result can reach 5/5 for this stated local scope. It is not a whole-product rating or an independent industry certification. [Benchmark evidence](../../data/quality/benchmark.json) and [browser evidence](../../data/quality/reader-browser-results.json) retain the actual results, including failures when a run fails.
+One passing legacy gate still earns one legacy star, up to 5/5, but that summary applies only to the defined local reader/engineering scope. Acceptance schema 2.0.0 now reports each subsystem separately and records `independence: NOT_INDEPENDENT`, `overall.production_ready: false` and `verified_implementation_fraction: null`. Self-attested local evidence cannot establish independent scientific, accessibility, security, interoperability or production qualification.
+
+| Subsystem | Reported status | Meaning |
+|---|---|---|
+| Engineering invariants | LOCAL_PASS when unit and structural checks pass | Local automated checks only |
+| Reader acceptance | LOCAL_PASS when the three browser engines pass the scoped reader checks | Browser emulation, not physical-device qualification |
+| Reader accessibility | PARTIAL when automated WCAG-tagged scans pass | Assistive-technology review remains NOT_ESTABLISHED |
+| Performance | PARTIAL when local search latency passes | Real-user and production-load measurement remain NOT_ESTABLISHED |
+| Scientific data | BLOCKED | Independent element review, claim/source audit and replication remain NOT_ESTABLISHED |
+| Security | NOT_ESTABLISHED | No independent security review is recorded |
+| Interoperability | NOT_ESTABLISHED | Proposed federation work is not working integration evidence |
+| Publication | NOT_ESTABLISHED | Clean-checkout release, EPUB/Kindle opening, release metadata and tagged PDF/rights checks remain outstanding |
+
+[Benchmark evidence](../../data/quality/benchmark.json) and [browser evidence](../../data/quality/reader-browser-results.json) retain actual results, including failures. The methodology is computed by `scripts/acceptance-rating-lib.mjs` and tested by `scripts/tests/acceptance-rating.test.mjs`.
 
 ## Remaining release work
 

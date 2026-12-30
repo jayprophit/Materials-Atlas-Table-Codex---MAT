@@ -6,6 +6,12 @@ All significant changes to the Materials Atlas Table Codex are recorded here.
 
 # Unreleased
 
+## 30 December 2026 — acceptance-rating methodology audit
+
+- Separated the legacy five-gate reader/engineering summary from subsystem production qualification in `data/quality/acceptance-rating.json` (schema 2.0.0): scientific data is BLOCKED; reader acceptance is LOCAL_PASS only on self-attested evidence; accessibility and performance remain PARTIAL; security, interoperability and publication remain NOT_ESTABLISHED.
+- Added explicit `independence: NOT_INDEPENDENT`, `overall.production_ready: false` and `verified_implementation_fraction: null`; no independent verification is claimed.
+- Refactored rating computation into `scripts/acceptance-rating-lib.mjs` and added `scripts/tests/acceptance-rating.test.mjs`.
+
 ## 30 December 2026 — cross-browser reader qualification
 
 - Reran the reader qualification in Chromium, Firefox and WebKit on current main; all six checks passed, resolving the prior Firefox timeout recorded in the internal acceptance evidence.
