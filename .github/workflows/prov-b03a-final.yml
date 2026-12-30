@@ -1,0 +1,103 @@
+name: Temporary MAT B03A final verification
+
+on:
+  push:
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Materialise follow-up evidence and update records
+        run: |
+          python3 - <<'PY'
+          import gzip, json, pathlib, shutil, textwrap
+          for src, dest in [
+              ('.github/b03a-0.gz', 'data/quality/source-rights-followup.json'),
+              ('.github/b03a-1.gz', 'docs/09-production/Source-Rights-Followup.md'),
+              ('.github/b03a-2.gz', 'docs/09-production/NIST-ASD-Permission-Enquiry.md'),
+          ]:
+              with gzip.open(src, 'rb') as f:
+                  data = f.read()
+              p = pathlib.Path(dest)
+              p.parent.mkdir(parents=True, exist_ok=True)
+              p.write_bytes(data)
+          qpath = pathlib.Path('data/quality/qualification-register.json')
+          q = json.loads(qpath.read_text())
+          runs = q.setdefault('followup_runs', [])
+          existing = {r.get('run_id') for r in runs}
+          for run in [
+              {'run_id': 52852820446, 'workflow': 'MAT reader offline qualification', 'head_sha': '8e7c536e086e8935473bda51326e11b3f6f6af47', 'tree_sha': '3fec0b5d42d7e4eb3c388fbf05980875999b007d', 'conclusion': 'success', 'jobs_passed': 1, 'jobs_total': 1, 'observed_by': 'Pi retrieval'},
+              {'run_id': 52852820534, 'workflow': 'validate', 'head_sha': '8e7c536e086e8935473bda51326e11b3f6f6af47', 'tree_sha': '3fec0b5d42d7e4eb3c388fbf05980875999b007d', 'conclusion': 'success', 'jobs_passed': 5, 'jobs_total': 5, 'observed_by': 'Pi retrieval'},
+          ]:
+              if run['run_id'] not in existing:
+                  runs.append(run)
+          q['followup_observed_summary'] = {
+              'workflows_observed': len(runs),
+              'jobs_successful': sum(r['jobs_passed'] for r in runs),
+              'jobs_total': sum(r['jobs_total'] for r in runs),
+              'all_successful': all(r['conclusion'] == 'success' for r in runs),
+          }
+          qpath.write_text(json.dumps(q, indent=2, ensure_ascii=False) + '\n')
+          changelog = pathlib.Path('CHANGELOG.md')
+          text = changelog.read_text()
+          marker = '# Unreleased\n\n'
+          assert marker in text and 'source rights follow-up and blocker remediation' not in text
+          addition = textwrap.dedent("""
+              ## 30 December 2026 — source rights follow-up and blocker remediation
+
+              - Recorded NIST Standard Reference Data terms and restrictions, the draft permission enquiry to data@nist.gov, and confirmation that no permission has been granted.
+              - Recorded AME2020 Part I ASCII and computational-use evidence, IAEA NRDC NUBASE2020 conversion evidence, AMDC file hash verification, and blocked alternative distribution attempts.
+              - Recorded post-merge hosted qualification outcomes and preserved all registry values, accessions and baseline navigation counts.
+
+              """).lstrip()
+          changelog.write_text(text.replace(marker, marker + addition, 1))
+          ledger = pathlib.Path('docs/IMPLEMENTATION-LEDGER.md')
+          text = ledger.read_text()
+          marker = '## 2026-12-30 — hosted qualification register and MAT-B03 source rights evidence review'
+          assert marker in text and 'MAT-B03A source-rights follow-up' not in text
+          addition = textwrap.dedent("""
+              ## 2026-12-30 — MAT-B03A source-rights follow-up and permission-enquiry draft
+
+              Recorded NIST SRD general terms (reproduction, storage and transmission require prior permission; separate distributor and software-developer agreements), AME2020 and NUBASE2020 publication and computational-use evidence, IAEA NRDC conversion evidence, and AMDC file hash checks. Draft NIST permission enquiry prepared but not sent; no permission granted. ANL returned HTTP 403 and NDS3 failed TLS hostname validation; neither was bypassed. Post-merge runs 52852820534 and 52852820446 succeeded. Registry, accessions and baseline navigation counts preserved.
+
+              """).lstrip()
+          ledger.write_text(text.replace(marker, addition + marker, 1))
+          print('materialised MAT-B03A evidence')
+          PY
+      - name: Validate JSON evidence
+        run: |
+          set -euo pipefail
+          python3 -m json.tool data/quality/source-rights-followup.json > /dev/null
+          python3 -m json.tool data/quality/qualification-register.json > /dev/null
+      - name: Regenerate reports and validate
+        run: |
+          set -euo pipefail
+          node --test scripts/tests/provenance*.test.mjs
+          npm run prepare:studio
+          npm run audit:provenance
+          npm run validate:provenance
+          npm run validate
+          npm run validate:elements
+          npm test
+      - name: Commit generated outputs
+        run: |
+          set -euo pipefail
+          git rm -q .github/workflows/prov-b03a-final.yml
+          git rm -q .github/b03a-0.gz .github/b03a-1.gz .github/b03a-2.gz
+          git add -A
+          git diff --cached --check
+          git status --short
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Record source-rights follow-up evidence and qualification observations"
+          git push
