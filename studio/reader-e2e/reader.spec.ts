@@ -46,11 +46,16 @@ for(const [label,width,height] of [['desktop',1280,900],['narrow',390,844]] as c
  await page.keyboard.press('Escape');await expect(dialog).toBeHidden();
 });
 test('visual viewer supports keyboard close, zoom, fit, download and new-tab actions',async({page})=>{
+ const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  await page.addInitScript(()=>localStorage.setItem('mat-tour-seen',JSON.stringify({version:1,ts:Date.now()})));
- await page.goto('/book/#read/records%2F0001-Hydrogen-H%2F0001-Hydrogen-H.md',{waitUntil:'domcontentloaded'});
- const trigger=page.locator('#page img').first();await expect(trigger).toBeVisible();await trigger.click();
+ await page.goto('/book/#cover',{waitUntil:'domcontentloaded'});
+ await expect(page.locator('#count')).toContainText('119 records');
+ await page.locator('#periodic-cover').click();
+ const periodic=page.locator('#periodic-dialog');await expect(periodic).toBeVisible();
+ const trigger=periodic.locator('.visual-open').first();await trigger.scrollIntoViewIfNeeded();await trigger.click();
  const dialog=page.locator('#visual-dialog');await expect(dialog).toBeVisible();
  await expect(dialog).toHaveAttribute('aria-labelledby','visual-title');
+ await expect(page.locator('#visual-title')).toHaveText('Walter Russell reference');
  const image=page.locator('#visual-image');
  await expect(image).toHaveAttribute('alt',/.+/);
  await expect.poll(()=>image.evaluate(el=>el instanceof HTMLImageElement&&el.complete&&el.naturalWidth>0)).toBe(true);
@@ -64,4 +69,6 @@ test('visual viewer supports keyboard close, zoom, fit, download and new-tab act
  await page.keyboard.press('Escape');await expect(dialog).toBeHidden();
  await trigger.click();await expect(dialog).toBeVisible();
  await page.locator('#visual-close').click();await expect(dialog).toBeHidden();
+ await page.keyboard.press('Escape');await expect(periodic).toBeHidden();
+ expect(errors).toEqual([]);
 });

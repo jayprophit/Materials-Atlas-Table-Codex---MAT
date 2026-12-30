@@ -495,13 +495,6 @@ function initVisualViewer() {
     const target = event.target.closest?.(".visual-open");
     if (target) { event.preventDefault(); open(target); }
   });
-  document.addEventListener("click", (event) => {
-    const target = event.target.closest?.("#periodic-dialog .visual-open");
-    if (target) { event.preventDefault(); open(target); }
-  });
-  document.querySelectorAll("#periodic-dialog .visual-open").forEach((target) => {
-    target.addEventListener("click", (event) => { event.preventDefault(); open(target); });
-  });
   $("visual-close").onclick = () => dlg.close();
   dlg.addEventListener("click", (event) => { if (event.target === dlg) dlg.close(); });
   dlg.querySelectorAll("[data-visual-action]").forEach((button) => button.addEventListener("click", () => {
