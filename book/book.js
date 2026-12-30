@@ -41,6 +41,28 @@ let chapterRequest=0;
 let chapterReady=false;
 let requestedAnchor="";
 let routeRevision=0;
+let activeSpeech = null;
+const speechAvailable = () => "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+function syncSpeechButton() {
+  const btn = $("speak-btn");
+  if (btn) btn.disabled = !chapterReady || !speechAvailable();
+}
+function cancelSpeech(message = "") {
+  // Invalidate the session before cancel(), which can dispatch old callbacks.
+  activeSpeech = null;
+  if (speechAvailable()) {
+    speechSynthesis.cancel();
+    $("speech-status").textContent = message;
+  }
+  $("read-sel-status").textContent = "";
+  if (!chapterReady) $("read-sel-controls").hidden = true;
+}
+function beginSpeech() {
+  cancelSpeech();
+  const session = {};
+  activeSpeech = session;
+  return session;
+}
 let translationRequest = null;
 function syncTranslationButton() {
   const btn = $("translate-btn");
@@ -534,6 +556,8 @@ async function showChapter(id, anchor) {
   $("cover").hidden = true;
   $("content").hidden = false;
   clearTranslation();
+  cancelSpeech();
+  syncSpeechButton();
   $("crumb").innerHTML = `${esc(doc.section)} · ${esc(doc.title)} <span class="evidence-label ${laneOf(doc)}">${laneLabels[laneOf(doc)]}</span>`;
   $("source-link").href = "../" + doc.id;
   $("studio-chapter").textContent = doc.title;
@@ -592,6 +616,7 @@ async function showChapter(id, anchor) {
   say(`Opened ${doc.title}`);
   chapterReady = true;
   syncTranslationButton();
+  syncSpeechButton();
   // The reader scrolls the document, not the unconstrained #reader element.
   // A new chapter starts at its beginning unless an explicit section exists.
   goToScrollTop(0);
@@ -624,6 +649,8 @@ function showCover() {
   requestedAnchor = "";
   currentId = "";
   clearTranslation();
+  cancelSpeech();
+  syncSpeechButton();
   updateBookmarkBtn();
   markActive();
   $("content").hidden = true;
@@ -662,7 +689,7 @@ function initStudio() {
   rateSel.onchange = () => savePreference("mat-rate", rateSel.value);
   langSel.onchange = () => { clearTranslation(); savePreference("mat-lang", langSel.value); };
   function pickVoices() {
-    if (!("speechSynthesis" in window)) {
+    if (!speechAvailable()) {
       $("speak-btn").disabled = true;
       $("speech-status").textContent = "Speech synthesis is not supported in this browser.";
       return;
@@ -676,7 +703,7 @@ function initStudio() {
     else if (vs.find(v=>v.default)) voiceSel.value = vs.find(v=>v.default).voiceURI;
     voiceSel.title = `${vs.length} voices across ${new Set(vs.map((v) => v.lang)).size} languages`;
   }
-  if ("speechSynthesis" in window) {
+  if (speechAvailable()) {
     pickVoices();
     speechSynthesis.onvoiceschanged = pickVoices;
   } else pickVoices();
@@ -684,11 +711,13 @@ function initStudio() {
     rateSel.value = preferences.get("mat-rate");
     langSel.value = preferences.get("mat-lang");
     clearTranslation();
+    cancelSpeech();
     pickVoices();
   });
+  syncSpeechButton();
   $("speak-btn")?.addEventListener("click", () => {
-    if (!("speechSynthesis" in window)) return;
-    speechSynthesis.cancel();
+    if (!chapterReady || !speechAvailable()) return;
+    const session = beginSpeech();
     const mtLang = (!$("mt-note").hidden && langSel.value) || "";
     const vs = speechSynthesis.getVoices();
     let v = vs.find((x) => x.voiceURI === voiceSel.value);
@@ -699,20 +728,28 @@ function initStudio() {
     const queue = (text.match(/[^.!?]+[.!?]+|\S.{0,200}[.!? ]/g) || [text]).filter((c) => c.trim().length > 1).slice(0, 400);
     $("speech-status").textContent = `Reading aloud (${queue.length} passages).`;
     const next = () => {
-      if (!queue.length) { $("speech-status").textContent = "Finished reading."; return; }
+      if (activeSpeech !== session) return;
+      if (!queue.length) {
+        activeSpeech = null;
+        $("speech-status").textContent = "Finished reading.";
+        return;
+      }
       const u = new SpeechSynthesisUtterance(queue.shift());
       if (v) { u.voice = v; u.lang = v.lang; }
       else if (mtLang) u.lang = mtLang;
       u.rate = parseFloat(rateSel.value || "1");
       u.onend = next;
-      u.onerror = () => { $("speech-status").textContent = "Speech was interrupted."; };
+      u.onerror = () => {
+        if (activeSpeech !== session) return;
+        activeSpeech = null;
+        $("speech-status").textContent = "Speech was interrupted.";
+      };
       speechSynthesis.speak(u);
     };
     next();
   });
   $("stop-btn")?.addEventListener("click", () => {
-    if ("speechSynthesis" in window) speechSynthesis.cancel();
-    $("speech-status").textContent = "Stopped.";
+    cancelSpeech("Stopped.");
   });
   syncTranslationButton();
   $("translate-btn")?.addEventListener("click", async () => {
@@ -1119,19 +1156,28 @@ function initReadSelection() {
   document.addEventListener("selectionchange", () => {
     const sel = window.getSelection();
     const text = sel?.toString().trim();
-    controls.hidden = !(text && text.length > 2);
+    controls.hidden = !speechAvailable() || !chapterReady || !(text && text.length > 2);
   });
   btn.addEventListener("click", () => {
     const sel = window.getSelection();
     const text = sel?.toString().trim();
-    if (!text) return;
+    if (!text || !chapterReady || !speechAvailable()) return;
+    const session = beginSpeech();
     const utter = new SpeechSynthesisUtterance(text);
     utter.rate = parseFloat(preferences.get("mat-rate"));
     const voiceName = preferences.get("mat-voice");
-    if (voiceName) { const v = speechSynthesis.getVoices().find((v) => v.name === voiceName); if (v) utter.voice = v; }
-    utter.onstart = () => { status.textContent = "Reading selection…"; };
-    utter.onend = () => { status.textContent = ""; };
-    speechSynthesis.cancel();
+    if (voiceName) { const v = speechSynthesis.getVoices().find((v) => v.voiceURI === voiceName); if (v) utter.voice = v; }
+    utter.onstart = () => { if (activeSpeech === session) status.textContent = "Reading selection…"; };
+    utter.onend = () => {
+      if (activeSpeech !== session) return;
+      activeSpeech = null;
+      status.textContent = "";
+    };
+    utter.onerror = () => {
+      if (activeSpeech !== session) return;
+      activeSpeech = null;
+      status.textContent = "Speech was interrupted.";
+    };
     speechSynthesis.speak(utter);
   });
 }
