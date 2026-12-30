@@ -17,17 +17,17 @@ Use this checklist before publishing a MAT reader, Studio build, or print editio
 - [x] `npm run validate:elements`
 - [x] `npm run build:book`
 - [x] `npm test`
-- [ ] Generated indexes and publication files are unchanged after a clean rebuild.
+- [x] Generated indexes and publication files are unchanged after a clean rebuild. Verified 30 December 2026 on main: build:book and prepare:studio left generated indexes and publication files unchanged.
 - [ ] Charts identify their dataset version, provenance, and last-updated date.
 - [x] Offline resources include every referenced local image, chart, stylesheet and script in the generated edition.
 
 ## Reader and Studio gates
 
 - [x] Element search works by name, symbol, and atomic number.
-- [ ] Periodic, Russell, and overlay views fit desktop and narrow screens.
+- [x] Periodic, Russell, and overlay views fit desktop and narrow screens. Verified 30 December 2026 in Chromium, Firefox and WebKit at 1280x900 and 390x844.
 - [x] Element names remain visible below symbols in the home atlas.
 - [ ] Favorites, bookmarks, notes, export, and import work after a fresh reload.
-- [ ] Visual dialogs support keyboard close, zoom, fit, download, and new-tab actions.
+- [x] Visual dialogs support keyboard close, zoom, fit, download, and new-tab actions. Verified 30 December 2026 in Chromium, Firefox and WebKit; duplicate viewer click handling is fixed.
 - [ ] Headings, labels, focus order, contrast, and dialog names pass a complete accessibility review. Automated WCAG 2.2 AA checks and keyboard flows pass for tested reader pages; cross-browser assistive-technology review remains open.
 - [x] Studio build, unit tests, and end-to-end tests pass.
 

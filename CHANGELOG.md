@@ -11,6 +11,9 @@ All significant changes to the Materials Atlas Table Codex are recorded here.
 - Reran the reader qualification in Chromium, Firefox and WebKit on current main; all six checks passed, resolving the prior Firefox timeout recorded in the internal acceptance evidence.
 - Regenerated the internal five-gate engineering acceptance rating to 5/5. This remains a project-specific local engineering score, not an independent scientific, accessibility, or whole-product certification.
 - Added a dedicated cross-browser reader qualification workflow for `studio/reader-e2e/reader.spec.ts`.
+- Fixed duplicate click handlers that could invoke the visual viewer more than once for a reference image.
+- Extended reader coverage to the periodic, Russell and overlay views at desktop and narrow viewports, and to visual viewer keyboard close, zoom, fit, download and new-tab controls.
+- Updated the release-readiness checklist for the verified build, layout and visual-dialog gates.
 
 ## 10 September 2026 — advanced data and reader review
 
