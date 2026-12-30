@@ -26,30 +26,52 @@ export async function getPosition(chapterId) {
 }
 
 /* --- Reading History --- */
+// Old imports and concurrent readers may have stored multiple entries for a
+// chapter. Keep the latest occurrence, and use the same ordering for display
+// and retention.
+function uniqueHistory(entries) {
+  const seen = new Set();
+  return [...entries].sort((a,b) => new Date(b.openedAt) - new Date(a.openedAt) ||
+    String(b.id).localeCompare(String(a.id))).filter(entry => {
+    if (seen.has(entry.chapterId)) return false;
+    seen.add(entry.chapterId);
+    return true;
+  });
+}
+
 export async function addToHistory(chapterId, title, record) {
-  const all = await storage.getAll("history");
-  const existing = all.find(h => h.chapterId === chapterId);
-  if (existing) {
-    existing.openedAt = new Date().toISOString();
-    existing.title = title;
-    existing.record = record || null;
-    await storage.put("history", existing);
-  } else {
-    const entry = { id: uid(), chapterId, title, record: record || null, openedAt: new Date().toISOString() };
-    await storage.put("history", entry);
-    const updated = await storage.getAll("history");
-    if (updated.length > MAX_HISTORY) {
-      const sorted = updated.sort((a, b) => new Date(a.openedAt) - new Date(b.openedAt));
-      for (let i = 0; i < sorted.length - MAX_HISTORY; i++) {
-        await storage.del("history", sorted[i].id);
+  const db = await storage.openDB();
+  return new Promise((resolve,reject) => {
+    // Read, decide, update and trim in one transaction. Two open reader tabs
+    // cannot independently decide that the same chapter has no history.
+    const tx = db.transaction("history","readwrite");
+    const store = tx.objectStore("history");
+    const request = store.getAll();
+    let failure;
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(failure || tx.error || new Error("History transaction aborted"));
+    request.onsuccess = () => {
+      try {
+        const all = request.result;
+        const unique = uniqueHistory(all);
+        const existing = unique.find(h => h.chapterId === chapterId);
+        const entry = { id: existing?.id || uid(), chapterId, title, record: record || null,
+          openedAt: new Date().toISOString() };
+        const retained = [entry, ...unique.filter(h => h.chapterId !== chapterId)].slice(0, MAX_HISTORY);
+        const keep = new Set(retained.map(h => h.id));
+        // add() on a new key fails closed rather than overwriting a collision.
+        if (existing) store.put(entry); else store.add(entry);
+        for (const previous of all) if (!keep.has(previous.id)) store.delete(previous.id);
+      } catch(error) {
+        failure = error;
+        try { tx.abort(); } catch { reject(error); }
       }
-    }
-  }
+    };
+  });
 }
 
 export async function getHistory() {
-  const all = await storage.getAll("history");
-  return all.sort((a, b) => new Date(b.openedAt) - new Date(a.openedAt));
+  return uniqueHistory(await storage.getAll("history")).slice(0, MAX_HISTORY);
 }
 
 export async function getLastChapter() {
