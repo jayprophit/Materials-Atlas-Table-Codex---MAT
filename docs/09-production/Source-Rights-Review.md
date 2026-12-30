@@ -10,10 +10,10 @@ This review records external evidence for the four highest-use source IDs, cover
 
 | Source | Publication layer | Dataset/document layer |
 |---|---|---|
-| `SRC-000304` AME2020 II | IOP page states CC-BY-3.0 with attribution | AMDC `mass_1.mas20.txt` header has no rights statement; dataset terms undetermined |
-| `SRC-000005` NIST ASD | SRD #78 version 5.12; NIST SRD copyright/licensing policy identified | Specific NIST SRD terms not retrieved; use permissions undetermined |
-| `SRC-000310` Rife Frequency List | No authoritative publisher or rights page located; local PDF SHA-256 matches registry | No licence/rights metadata; remain `TEXT-EXTRACTED-CLAIMS-UNVERIFIED` |
-| `SRC-000008` NUBASE2020 | IOP page states CC-BY-3.0 with attribution; accessions 223/254/278 preserved | AMDC `nubase_4.mas20.txt` SHA-256 matches registry; no rights statement in file header; dataset terms undetermined |
+| `SRC‑000304` AME2020 II | IOP page states CC-BY-3.0 with attribution | AMDC `mass_1.mas20.txt` header has no rights statement; dataset terms undetermined |
+| `SRC‑000005` NIST ASD | SRD #78 version 5.12; NIST SRD copyright/licensing policy identified | Specific NIST SRD terms not retrieved; use permissions undetermined |
+| `SRC‑000310` Rife Frequency List | No authoritative publisher or rights page located; local PDF SHA-256 matches registry | No licence/rights metadata; remain `TEXT-EXTRACTED-CLAIMS-UNVERIFIED` |
+| `SRC‑000008` NUBASE2020 | IOP page states CC-BY-3.0 with attribution; accessions 223/254/278 preserved | AMDC `nubase_4.mas20.txt` SHA-256 matches registry; no rights statement in file header; dataset terms undetermined |
 
 ## Evidence notes
 
