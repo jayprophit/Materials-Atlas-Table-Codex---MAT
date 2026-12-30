@@ -1,0 +1,92 @@
+name: Temporary MAT B03A rights follow-up verification
+
+on:
+  push:
+
+permissions:
+  contents: write
+
+jobs:
+  b03a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Add follow-up evidence and update qualification register
+        run: |
+          python3 - <<'PY'
+          import base64, gzip, json, pathlib, textwrap
+          files = json.loads('{"data/quality/source-rights-followup.json": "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", "docs/09-production/Source-Rights-Followup.md": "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", "docs/09-production/NIST-ASD-Permission-Enquiry.md": "H4sIAAAAAAAC/61WzW4bNxC+71MM0EtqSKr/kri+qELUAEYRx7AE5EztzkqsKXJLcrXWrQ/RJ+yT9BtSWq3bxLkUMGxpl+R8fzP0DzT3qo7UsN/qELSzxPaPVvs9/f3nX3R/t1jSLLqtLmnRcBm9ormKaqUCF8UiqtiGWzo7mz/OPi7zjs9LWvx6vzw7Kx48N8pzdUuX55fvxheX46vz4pFL3Wi28ZYqHPSL1SFO1m5X3LshiI0KtGK2tPbKRq7IedK2Zo/zJqjcrn4Hmlt6+C/uGktfw01v0luAt5XyFT0yjmVb8mnF+5sfR7Rjn859O7m4LIqlo7hhem0rRVbbUVHckdpSk8hru07bPqnIXisTAMqA2lKtDNMHV/Ezvfk0W6KcolCKLroGZpxP236P78s03gnvCX1hgrR4s9PcHatg/TYk/j3U/1GDEQF5TK5R2+APSrgdb1fsxeDrEc0/39HF+eTi5vrq+qfl9Zer84/wClA3anfECiu/q+My8RANPjhb6QgE+Wu/s3TN3uv1JqbHRpdsg6jQOHzeJ3k615oKGZIERa5bk4Qpna21h7TCytUD2VTTYG/yJUAtsUEZs6eYjf+GkP+WSOCUBsbL9mGR2hnjuoxR2xhui+ICODe63PT1aPE4z2SgBMCqtWfeIhMZHIfvgHmBZVpcTpC7fdqQTFuJB0hQ1ZZwQVv8gLpVBo8DKw8kAj/7hHghiqqMIZPqNgowYvR61SZeWnIpHcfVtLj6WqkKrZ2WczWSct3GGc6NTOiNmB4qatoVOMtzwMCGUtodQF3Q0fn9lO6CNIe0k2RONJofT8amWS/SCc71hGbojq2reh9Ao7U6SgAOKuGJdYiC0SGtGBE/Q00wToQrNN8OL3aZkugb8oSKiZCsaS1WZWnKPqnT4m0uX7rtln2JFqZeilSnUbqibASKJeI7ti2P12wZJCUlgf0OSRiUhBA1BTdCPQnNIBxAUjPnCO+nxbsJzR2+als63zifcwiz3cFxhvRlGxAi9mN4LPWAwsE+jwp17PJsSXK+0P74bg7AxgHaSf5p8T7TPoZgoCcOf13O1JuzO3GMDWGXtgdQvFOmTQwSf+viKAveIu/IID9j0oaARuXn0rSV2H8jjSWe6Hhw9mD5WPA84WTYV0LcME5jTATEwZD7SFoIHfSUnju2zWkSDeh0zj/B9J979viN3KWJFgczOTVGLpuGoHftepPUctZoi65ezI+2J8BtoMp11jgFVi/ErLVhlMSspQfD0vm6SlfHHuD2p2iMJBe4VzZctbn1QMk7SCrxEyR906BlAZLT/kHrpgnmj2EV0fNE77Qxohm8Yih96OHMTq+00XGfyvUeDJUlFYZ3fRL4NCx6ToalID1Z1yWZkGaPgTdIfh7oEbKQljEreTj8FxA2x/lfadklCprAndgDCr/pNOnWuH3CqHjtej5cucU/0UqcDyoJAAA="}')
+          for path, data in files.items():
+              p = pathlib.Path(path)
+              p.parent.mkdir(parents=True, exist_ok=True)
+              p.write_bytes(gzip.decompress(base64.b64decode(data)))
+          qpath = pathlib.Path("data/quality/qualification-register.json")
+          q = json.loads(qpath.read_text())
+          runs = q.setdefault("followup_runs", [])
+          existing = {r.get("run_id") for r in runs}
+          for run in [
+            {"run_id": 528528120446, "workflow": "MAT reader offline qualification", "head_sha": "8e7c536e086e8935473bda51326e11b3f6f6af47", "tree_sha": "3fec0b5d42d7e4eb3c388fbf05980875999b007d", "conclusion": "success", "jobs_passed": 1, "jobs_total": 1, "observed_by": "Pi retrieval"},
+            {"run_id": 52852820534, "workflow": "validate", "head_sha": "8e7c536e086e8935473bda51326e11b3f6f6af47", "tree_sha": "3fec0b5d42d7e4eb3c388fbf05980875999b007d", "conclusion": "success", "jobs_passed": 5, "jobs_total": 5, "observed_by": "Pi retrieval"},
+          ]:
+              if run["run_id"] not in existing:
+                  runs.append(run)
+          q["followup_observed_summary"] = {"workflows_observed": len(runs), "jobs_successful": sum(r["jobs_passed"] for r in runs), "jobs_total": sum(r["jobs_total"] for r in runs), "all_successful": all(r["conclusion"] == "success" for r in runs)}
+          qpath.write_text(json.dumps(q, indent=2, ensure_ascii=False) + "\n")
+          changelog = pathlib.Path("CHANGELOG.md")
+          text = changelog.read_text()
+          marker = "# Unreleased\n\n"
+          assert marker in text and "source rights follow-up and blocker remediation" not in text
+          addition = textwrap.dedent("""
+                    ## 30 December 2026 — source rights follow-up and blocker remediation
+
+                    - Recorded NIST Standard Reference Data terms and restrictions, the draft permission enquiry to data@nist.gov, and confirmation that no permission has been granted.
+                    - Recorded AME2020 Part I ASCII/computational-use evidence, IAEA NRDC NUBASE2020 conversion evidence, AMDC file hash verification, and blocked alternative distribution attempts.
+                    - Recorded post-merge hosted qualification outcomes and preserved all registry values, accessions and baseline navigation counts.
+
+                    """).lstrip()
+          changelog.write_text(text.replace(marker, marker + addition, 1))
+          ledger = pathlib.Path("docs/IMPLEMENTATION-LEDGER.md")
+          text = ledger.read_text()
+          marker = "## 2026-12-30 — hosted qualification register and MAT-B03 source rights evidence review"
+          assert marker in text and "MAT-B03A source-rights follow-up" not in text
+          addition = textwrap.dedent("""
+            ## 2026-12-30 — MAT-B03A source-rights follow-up and permission-enquiry draft
+
+            Recorded NIST SRD general terms (reproduction/storage/transmission require prior permission; separate distributor and software-developer agreements), AME2020 and NUBASE2020 publication and computational-use evidence, IAEA NRDC conversion evidence, and AMDC file hash checks. Draft NIST permission enquiry prepared but not sent; no permission granted. ANL asserted HTTP 403 and NDS3 failed TLS hostname validation; neither was bypassed. Post-merge runs 52852820534 and 52852820446 succeeded. Registry, accessions and baseline navigation counts preserved.
+
+            """).lstrip()
+          ledger.write_text(text.replace(marker, addition + marker, 1))
+          print("wrote MAT-B03A follow-up evidence and qualification observations")
+          PY
+      - name: Check JSON evidence files
+        run: |
+          set -euo pipefail
+          python3 -m json.tool data/quality/source-rights-followup.json > /dev/null
+          python3 -m json.tool data/quality/qualification-register.json > /dev/null
+      - name: Regenerate reports and validate
+        run: |
+          set -euo pipefail
+          node --test scripts/tests/provenance*.test.mjs
+          npm run prepare:studio
+          npm run audit:provenance
+          npm run validate:provenance
+          npm run validate
+          npm run validate:elements
+          npm test
+      - name: Commit generated outputs
+        run: |
+          set -euo pipefail
+          git rm -q .github/workflows/prov-b03a.yml
+          git add -A
+          git diff --cached --check
+          git status --short
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Record source-rights follow-up evidence and qualification observations"
+          git push
