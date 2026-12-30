@@ -41,4 +41,4 @@ This read-only audit summarises provenance metadata coverage in the generated so
 
 Machine-readable evidence: [`data/quality/provenance-coverage.json`](../../data/quality/provenance-coverage.json).
 
-Baseline note: source navigation is generated from the current repository at `data/indexes/source-navigation.json` (SHA-256 `8b6441dd05cab1302870cacb90933516264cc908fb5d0c8e559676f72d5d1a4d`). External destinations were not live-checked.
+Baseline note: source navigation is generated from the current repository at `data/indexes/source-navigation.json` (SHA-256 `cc50aa7f506518bc53d93de3073a6adbf031cfefc516136834aad6d983810b6a`). External destinations were not live-checked.

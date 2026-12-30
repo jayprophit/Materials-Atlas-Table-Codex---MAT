@@ -97,8 +97,12 @@ test('audit inventories provenance fields without admitting scientific values', 
   assert.equal(report.summary.cited_sources, 1);
   assert.equal(report.summary.uncited_sources, 3);
   assert.equal(report.summary.total_usage_occurrences, 1);
-  assert.equal(report.summary.complete_provenance_band, 1);
-  assert.equal(report.summary.partial_provenance_band, 2);
+  // SRC-000004 has all nine metadata fields, including known publisher
+  // terms and contact-publisher instructions. Complete metadata is not reuse permission.
+  assert.equal(report.summary.complete_provenance_band, 2);
+  assert.equal(report.summary.partial_provenance_band, 1);
+  assert.equal(report.sources.find(s=>s.source_id==='SRC-000004').fields_met,9);
+  assert.equal(report.sources.find(s=>s.source_id==='SRC-000004').provenance_band,'COMPLETE');
   assert.equal(report.summary.minimal_provenance_band, 1);
   assert.equal(report.summary.sources_with_known_licence, 2);
   assert.equal(report.summary.sources_with_unknown_licence_marker, 1);
@@ -164,4 +168,14 @@ test('field and source evidence identify exact gaps', () => {
   assert.equal(report.missing_local_targets.length, 1);
   assert.equal(report.parse_issues.length, 1);
   assert.equal(report.limitations.length, 4);
+});
+
+
+test('total usage occurrences sums every source rather than counting cited source IDs',()=>{
+ const nav=structuredClone(fixture);
+ nav.sources[0].usages.push({path:'docs/b.md',reference:'SRC-000001'});
+ nav.sources[1].usages.push({path:'docs/c.md',reference:'SRC-000002'},{path:'docs/d.md',reference:'SRC-000002'});
+ const report=auditProvenance(nav);
+ assert.equal(report.summary.cited_sources,2);
+ assert.equal(report.summary.total_usage_occurrences,4);
 });

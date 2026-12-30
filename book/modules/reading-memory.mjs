@@ -211,21 +211,49 @@ export async function getHighlights(chapterId) {
 }
 
 /* --- Search History --- */
+// Display and writes use one deterministic recency policy. In particular,
+// repeated literal queries (ignoring surrounding whitespace) are one entry.
+// Keep case and internal whitespace intact: the search UI owns query semantics.
+export function uniqueSearchHistory(entries) {
+  const seen=new Set();
+  return entries.filter(entry=>entry && typeof entry.id==="string" && typeof entry.timestamp==="string" && Number.isFinite(Date.parse(entry.timestamp))).sort((a,b)=>(Date.parse(b.timestamp)-Date.parse(a.timestamp)) ||
+    String(b.id).localeCompare(String(a.id))).filter(entry=>{
+    const query=typeof entry.query==="string" ? entry.query.trim() : "";
+    if (query.length<2 || seen.has(query)) return false;
+    seen.add(query);return true;
+  }).map(entry=>({...entry,query:entry.query.trim()}));
+}
+
 export async function addSearchHistory(query) {
-  const entry = { id: uid(), query, timestamp: new Date().toISOString() };
-  await storage.put("searchHistory", entry);
-  const all = await storage.getAll("searchHistory");
-  if (all.length > MAX_SEARCH_HISTORY) {
-    const sorted = all.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-    for (let i = 0; i < sorted.length - MAX_SEARCH_HISTORY; i++) {
-      await storage.del("searchHistory", sorted[i].id);
-    }
-  }
+  if (typeof query!=="string" || query.trim().length<2) throw new Error("Invalid search history query");
+  const normalized=query.trim(),db=await storage.openDB();
+  return new Promise((resolve,reject)=>{
+    // Commit the refresh, deduplication and retention in one transaction. A
+    // second tab cannot observe an intermediate history or duplicate a query.
+    const tx=db.transaction("searchHistory","readwrite"),store=tx.objectStore("searchHistory");
+    const request=store.getAll();
+    let failure;
+    tx.oncomplete=()=>resolve();
+    tx.onabort=()=>reject(failure || tx.error || new Error("Search history transaction aborted"));
+    request.onsuccess=()=>{
+      try {
+        const all=request.result,unique=uniqueSearchHistory(all);
+        const existing=unique.find(entry=>entry.query===normalized);
+        const entry={id:existing?.id || uid(),query:normalized,timestamp:new Date().toISOString()};
+        const retained=[entry,...unique.filter(row=>row.query!==normalized)].slice(0,MAX_SEARCH_HISTORY);
+        const keep=new Set(retained.map(row=>row.id));
+        if(existing) store.put(entry); else store.add(entry);
+        for(const previous of all) if(!keep.has(previous.id)) store.delete(previous.id);
+      } catch(error) {
+        failure=error;
+        try {tx.abort();} catch {reject(error);}
+      }
+    };
+  });
 }
 
 export async function getSearchHistory() {
-  const all = await storage.getAll("searchHistory");
-  return all.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  return uniqueSearchHistory(await storage.getAll("searchHistory")).slice(0,MAX_SEARCH_HISTORY);
 }
 
 /* --- Preferences --- */
