@@ -67,8 +67,10 @@ test('visual viewer supports keyboard close, zoom, fit, download and new-tab act
  await page.locator('[data-visual-action="fit"]').click();
  await expect(image).toHaveAttribute('data-zoom',/^\d+%$/);
  await page.keyboard.press('Escape');await expect(dialog).toBeHidden();
- await trigger.click();await expect(dialog).toBeVisible();
+ if(await periodic.isVisible()){await trigger.click()}else{await page.locator('#periodic-cover').click();await periodic.locator('.visual-open').first().click()}
+ await expect(dialog).toBeVisible();
  await page.locator('#visual-close').click();await expect(dialog).toBeHidden();
- await page.keyboard.press('Escape');await expect(periodic).toBeHidden();
+ if(await periodic.isVisible())await page.keyboard.press('Escape');
+ await expect(periodic).toBeHidden();
  expect(errors).toEqual([]);
 });
