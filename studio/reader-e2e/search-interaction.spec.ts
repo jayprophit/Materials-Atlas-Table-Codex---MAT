@@ -15,6 +15,9 @@ test('Escape cancels pending search; filter changes do not duplicate history and
  expect(await page.evaluate(async()=>{
   const mod=await import(new URL('./modules/reading-memory.mjs',location.href).href);return mod.getSearchHistory();
  })).toHaveLength(0);
+ // Escape intentionally also closes the existing navigation sidebar.
+ await expect(page.locator('#toc-toggle')).toHaveAttribute('aria-expanded','false');
+ await page.locator('#toc-toggle').click();
  await page.locator('#my-reading > summary').click();
  await search.fill('Hydrogen');
  await expect(results).toBeVisible();
