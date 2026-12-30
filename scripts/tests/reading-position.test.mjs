@@ -87,3 +87,24 @@ test('storage never accepts an empty chapter or nonfinite position; valid oversc
     assert.equal(writes[0].value.scrollPct,100);
   } finally {storage.put=original;}
 });
+
+test('discard cancels a pending scroll and drains already queued writes before data reset',async()=>{
+  const seen=[];let release;
+  const {tracker,timers}=setup((chapter,percent)=>{
+    seen.push({chapter,percent});
+    return new Promise(resolve=>{release=resolve;});
+  });
+  tracker.enter('A',metrics(0));tracker.observe(metrics(20));
+  const first=tracker.flush();
+  await Promise.resolve();
+  tracker.observe(metrics(60));
+  assert.equal(timers.size,1);
+  let drained=false;
+  const discard=tracker.discard().then(()=>{drained=true;});
+  assert.equal(timers.size,0);
+  assert.equal(tracker.observe(metrics(90)),0);
+  await Promise.resolve();assert.equal(drained,false);
+  release();await first;await discard;
+  await tracker.flush();
+  assert.deepEqual(seen,[{chapter:'A',percent:20}]);
+});

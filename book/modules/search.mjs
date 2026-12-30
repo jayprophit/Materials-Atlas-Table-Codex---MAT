@@ -4,7 +4,8 @@ import { addSearchHistory } from "./reading-memory.mjs";
 
 export function initSearch({ $, searchDocs, related, flat, route, onHistoryChanged=()=>{} }) {
   const input = $("search"), box = $("results"), live = $("search-status");
-  let t = null;
+  let t = null, paused=false;
+  const writes=new Set();
   function cancelPending() {
     const pending=t!==null;
     if (pending) clearTimeout(t);
@@ -14,7 +15,7 @@ export function initSearch({ $, searchDocs, related, flat, route, onHistoryChang
   function dismiss() {cancelPending();box.hidden=true;live.textContent="";}
   input.addEventListener("input", () => {
     cancelPending();
-    if (!input.value.trim()) {dismiss();return;}
+    if (paused || !input.value.trim()) {dismiss();return;}
     t=setTimeout(()=>{t=null;run(true);},180);
   });
   document.addEventListener("keydown",e=>{
@@ -27,9 +28,14 @@ export function initSearch({ $, searchDocs, related, flat, route, onHistoryChang
     $("adv-toggle").setAttribute("aria-expanded", String(open));
   };
   function run(recordHistory=false) {
+    if (paused) return;
     const q = input.value.trim();
     if (!q.length) { box.hidden = true; live.textContent=''; return; }
-    if (recordHistory && q.length >= 2) addSearchHistory(q).then(onHistoryChanged).catch(() => {});
+    if (recordHistory && q.length >= 2) {
+      const write=addSearchHistory(q);
+      writes.add(write);
+      write.then(()=>{if(!paused)onHistoryChanged();}).catch(()=>{}).finally(()=>writes.delete(write));
+    }
     const hits = searchDocuments(searchDocs, q, {
       titleOnly: $("opt-title").checked,
       section: $("opt-section").value,
@@ -65,4 +71,8 @@ export function initSearch({ $, searchDocs, related, flat, route, onHistoryChang
     live.textContent = `${hits.length} matches`;
   }
   for(const id of ['opt-title','opt-section','opt-lane','opt-sort','opt-count','opt-related']) $(id).addEventListener('change',()=>run(cancelPending()));
+  return {
+    pauseAndDrain() {paused=true;dismiss();input.value="";return Promise.allSettled([...writes]);},
+    resume() {paused=false;},
+  };
 }
