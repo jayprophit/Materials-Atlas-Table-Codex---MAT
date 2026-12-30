@@ -2,20 +2,34 @@
 import { esc, searchDocuments, snippet } from "../reader-core.mjs";
 import { addSearchHistory } from "./reading-memory.mjs";
 
-export function initSearch({ $, searchDocs, related, flat, route }) {
+export function initSearch({ $, searchDocs, related, flat, route, onHistoryChanged=()=>{} }) {
   const input = $("search"), box = $("results"), live = $("search-status");
   let t = null;
-  input.addEventListener("input", () => { clearTimeout(t); t = setTimeout(run, 180); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { box.hidden = true; } });
+  function cancelPending() {
+    const pending=t!==null;
+    if (pending) clearTimeout(t);
+    t=null;
+    return pending;
+  }
+  function dismiss() {cancelPending();box.hidden=true;live.textContent="";}
+  input.addEventListener("input", () => {
+    cancelPending();
+    if (!input.value.trim()) {dismiss();return;}
+    t=setTimeout(()=>{t=null;run(true);},180);
+  });
+  document.addEventListener("keydown",e=>{
+    if (e.key==="Escape" && (t!==null || !box.hidden)) dismiss();
+  });
+  box.addEventListener("click",e=>{if (e.target.closest("a.res-item")) dismiss();});
   $("adv-toggle").onclick = () => {
     const adv = $("adv"), open = adv.hidden;
     adv.hidden = !open;
     $("adv-toggle").setAttribute("aria-expanded", String(open));
   };
-  async function run() {
+  function run(recordHistory=false) {
     const q = input.value.trim();
     if (!q.length) { box.hidden = true; live.textContent=''; return; }
-    if (q.length >= 2) addSearchHistory(q).catch(() => {});
+    if (recordHistory && q.length >= 2) addSearchHistory(q).then(onHistoryChanged).catch(() => {});
     const hits = searchDocuments(searchDocs, q, {
       titleOnly: $("opt-title").checked,
       section: $("opt-section").value,
@@ -50,5 +64,5 @@ export function initSearch({ $, searchDocs, related, flat, route }) {
     box.hidden = false;
     live.textContent = `${hits.length} matches`;
   }
-  for(const id of ['opt-title','opt-section','opt-lane','opt-sort','opt-count','opt-related']) $(id).addEventListener('change',run);
+  for(const id of ['opt-title','opt-section','opt-lane','opt-sort','opt-count','opt-related']) $(id).addEventListener('change',()=>run(cancelPending()));
 }

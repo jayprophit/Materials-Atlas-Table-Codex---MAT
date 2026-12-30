@@ -684,7 +684,7 @@ function routeFromHash() {
 /* ---------- search ---------- */
 /* ---------- search (delegated to modules/search.mjs) ---------- */
 function initSearch() {
-  initSearchMod({ $, searchDocs, related, flat, route: (id) => route(id) });
+  initSearchMod({ $, searchDocs, related, flat, route: (id) => route(id), onHistoryChanged: renderMyReading });
 }
 
 /* ---------- studio: speech + translation ---------- */
@@ -2192,6 +2192,7 @@ async function renderMyReading() {
           event.preventDefault();
           const search = $("search");
           search.value = link.dataset.query;
+          search.focus();
           search.dispatchEvent(new Event("input"));
         });
       });
