@@ -1,0 +1,66 @@
+name: Temporary MAT-PROV-001 verification
+on:
+  push:
+permissions:
+  contents: write
+jobs:
+  prov001:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace(path, old, new):
+              p = Path(path)
+              s = p.read_text()
+              assert old in s, path + ': missing text'
+              p.write_text(s.replace(old, new, 1))
+
+          replace('scripts/audit-provenance.mjs', "const markdown = 'docs/09-production/Provenance-Coverage.md';", "const markdown = 'data/quality/provenance-coverage.md';")
+
+          replace('package.json',
+              '    "audit:refresh": "node scripts/refresh-advanced-audits.mjs"\n',
+              '    "audit:refresh": "node scripts/refresh-advanced-audits.mjs",\n    "audit:provenance": "node scripts/audit-provenance.mjs",\n    "validate:provenance": "node scripts/audit-provenance.mjs --check"\n')
+
+          replace('.github/workflows/validate.yml',
+              '      - run: npm run validate:elements\n',
+              '      - run: npm run validate:elements\n      - run: npm run validate:provenance\n')
+
+          replace('CHANGELOG.md',
+              '## 30 December 2026 — acceptance-rating methodology audit',
+              '''## 30 December 2026 — provenance and licensing coverage audit
+
+          - Added a read-only machine-readable provenance and licensing coverage audit over generated source navigation; it reports metadata coverage, unknown or missing licence and redistribution-rights fields, version/retrieval gaps, invalid links, local target problems, unresolved references, duplicate DOIs/titles and parse issues.
+          - Added `data/quality/provenance-coverage.json`, `data/quality/provenance-coverage.md`, regression tests and freshness validation in `validate.yml`.
+          - Registered permanent engineering requirement IDs `MAT-PROV-001` and `MAT-QA-002` in `data/quality/requirements-registry.json` with reconciliation notes; no scientific values or sources were admitted.
+
+          ## 30 December 2026 — acceptance-rating methodology audit''')
+
+          replace('docs/IMPLEMENTATION-LEDGER.md',
+              '## 2026-12-30 — acceptance-rating methodology audit',
+              '''## 2026-12-30 — provenance and licensing coverage audit (MAT-PROV-001)
+
+          Added a read-only audit over generated source navigation and registered permanent engineering requirement IDs `MAT-PROV-001` and `MAT-QA-002`. The report inventories field coverage, missing or unknown licence and redistribution-rights metadata, version/retrieval gaps, invalid external links, local target problems, unresolved source references, duplicate DOI/title groups and parse issues. It does not admit scientific values or sources and does not infer redistribution permission from metadata presence. Added regression tests, report freshness validation, and machine-readable `data/quality/provenance-coverage.json` with `data/quality/provenance-coverage.md`; independent verification remains NOT_ESTABLISHED.
+
+          ## 2026-12-30 — acceptance-rating methodology audit''')
+          print('updated provenance documentation and scripts')
+          PY
+          npm run prepare:studio
+          node scripts/audit-provenance.mjs
+          node --test scripts/tests/provenance-audit.test.mjs scripts/tests/acceptance-rating.test.mjs
+          npm run validate:provenance
+          npm run validate
+          npm test
+          git rm .github/workflows/prov001.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add provenance coverage audit and permanent requirement reconciliation"
+          git push
