@@ -3,6 +3,10 @@
 Tooling-only ledger. Scientific content is tracked by its own records;
 this file tracks project-management/build artifacts only.
 
+## 2026-12-30 — hosted qualification register and MAT-B03 source rights evidence review
+
+Recorded independently observed hosted workflow outcomes (4 workflows, 12/12 jobs successful) without treating CI as scientific acceptance. Added read-only external evidence for SRC-000304, SRC-000005, SRC-000310 and SRC-000008 covering 84,898 resolved mentions. Publication CC-BY-3.0 statements for the two IOP articles are recorded separately from AMDC dataset terms; NIST SRD terms and Rife rights remain undetermined. No source registry, scientific value, accession or permission was changed.
+
 ## 2026-12-30 — MAT-PROV-001 metadata field normalisation and rights model
 
 Resolved the 14 flagged field-definition cases in tooling only: singular author and published fields are normalised into coverage, while explicit undetermined licence/rights markers are UNKNOWN and not permission. Added separate metadata-presence and rights-determination counters and the rights-assessment schema. No scientific registry values, accessions or rights decisions were modified.

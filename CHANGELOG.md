@@ -6,6 +6,12 @@ All significant changes to the Materials Atlas Table Codex are recorded here.
 
 # Unreleased
 
+## 30 December 2026 — source rights evidence review and hosted qualification register
+
+- Recorded the independently observed hosted qualification results for the four verified workflows (12/12 jobs successful) in `data/quality/qualification-register.json`.
+- Added the MAT-B03 evidence review for the four highest-use sources in `data/quality/source-rights-review.json` and `docs/09-production/Source-Rights-Review.md`.
+- Kept publication statements separate from dataset terms, preserved `TEXT-EXTRACTED-CLAIMS-UNVERIFIED` for SRC-000310, made no registry changes and granted no permissions.
+
 ## 30 December 2026 — provenance field normalisation and rights model
 
 - Normalised singular author and published fields into creator and publication-date coverage without weakening missing-field checks.

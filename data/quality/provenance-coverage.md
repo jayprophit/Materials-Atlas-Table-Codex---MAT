@@ -5,7 +5,7 @@ This read-only audit summarises provenance metadata coverage in the generated so
 - Registered sources: 410
 - Cited sources: 410
 - Uncited sources: 0
-- Resolved navigation mentions: 91858 in 4791 groups
+- Resolved navigation mentions: 91863 in 4796 groups
 - Complete provenance band: 0
 - Partial provenance band: 189
 - Minimal provenance band: 221
@@ -46,4 +46,4 @@ Navigation groups combine repeated references in one file for a given source. Me
 
 Machine-readable evidence: [`data/quality/provenance-coverage.json`](../../data/quality/provenance-coverage.json).
 
-Baseline note: source navigation is generated from the current repository at `data/indexes/source-navigation.json` (SHA-256 `36ea6f50eb1687d17af64b6624102ec37194b38d0328852f16a0483a424a3f24`). External destinations were not live-checked.
+Baseline note: source navigation is generated from the current repository at `data/indexes/source-navigation.json` (SHA-256 `1a398b0bfd319e8e2e0cbd23b07c5d401440a0dc0bb11de8f135b7744c737e44`). External destinations were not live-checked.
