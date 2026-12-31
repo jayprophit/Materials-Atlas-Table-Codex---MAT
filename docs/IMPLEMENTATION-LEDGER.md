@@ -3,6 +3,10 @@
 Tooling-only ledger. Scientific content is tracked by its own records;
 this file tracks project-management/build artifacts only.
 
+## 2026-12-31 — MAT-B05-A recovered source reconciliation
+
+Reconciled all 21 recovered Neon historical bibliography definitions and 7 historical alias identifiers. Registered 19 distinct canonical historical sources, linked SRC‑000195/SRC‑NE-006 as aliases of SRC‑000320 and SRC‑000213 as an alias of SRC‑000196, retained SRC‑000212 as a separate same-work accession relative to SRC‑000192, and preserved existing source relationships. Remaining queue is 13 identifiers (SRC‑000288 through SRC‑000299 and SRC‑000423), 17 unresolved mentions and 15 groups. No scientific values, permissions, rights, external contacts or deletions; additional expenditure £0.
+
 ## 2026-12-31 — MAT-B04 initial source identity reconciliation
 
 Recovered SRC‑000191 from the historical bibliography as a distinct canonical NIST Neon atomic-weights source, with SRC‑NE‑002 as its explicit alias. Recorded SRC‑000198 as an alias of SRC‑000008 after matching DOI, title and authors against the existing NUBASE2020 record; retained the existing registered accessions SRC‑000223, SRC‑000254 and SRC‑000278 unchanged. Added `scripts/build-source-identity-candidates.mjs` and a candidate-only JSON report for exact DOI and normalized-title leads; candidate matching never auto-merges identities. Remaining queue: 41 identifiers, 143 unresolved mentions and 79 groups. No scientific values, permissions, source deletions or external contacts; additional expenditure £0.

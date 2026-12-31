@@ -6,6 +6,13 @@ All significant changes to the Materials Atlas Table Codex are recorded here.
 
 # Unreleased
 
+## 31 December 2026 — MAT-B05-A recovered source reconciliation
+
+- Reconciled all 21 recovered historical Neon bibliography definitions: 19 registered as canonical sources, 2 linked as historical aliases, and 7 explicit historical alias identifiers resolved.
+- Linked SRC‑000195/SRC‑NE-006 to existing SRC‑000320 after NOAA page verification, linked SRC‑000213 to SRC‑000196 on exact DOI match, and retained SRC‑000212 as a separate accession related to SRC‑000192.
+- Registered 19 distinct historical Neon sources without inventing missing metadata, rights, permissions or scientific values.
+- Registered sources increased from 411 to 430; unresolved identifiers reduced from 41 to 13, unresolved mentions from 143 to 17, and unresolved groups from 79 to 15.
+
 ## 31 December 2026 — MAT-B04 initial source identity reconciliation
 
 - Recovered SRC‑000191 as a distinct canonical NIST Neon atomic-weights source and recorded SRC‑NE‑002 as its historical alias.

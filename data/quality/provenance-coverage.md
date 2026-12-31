@@ -2,30 +2,30 @@
 
 This read-only audit summarises provenance metadata coverage in the generated source navigation report. It does not admit scientific values or sources, verify scientific accuracy, or establish redistribution permission. A licence or rights field marked KNOWN may still contain publisher-specific conditions requiring review. Explicit undetermined markers are reported as UNKNOWN and are not permission.
 
-- Registered sources: 411
-- Cited sources: 411
+- Registered sources: 430
+- Cited sources: 430
 - Uncited sources: 0
-- Resolved navigation mentions: 91910 in 4798 groups
+- Resolved navigation mentions: 92036 in 4862 groups
 - Complete provenance band: 0
-- Partial provenance band: 190
-- Minimal provenance band: 221
+- Partial provenance band: 196
+- Minimal provenance band: 234
 - Licence metadata present: 105
 - Licence status determined: 100
 - Licence status undetermined: 5
-- Missing licence metadata: 306
+- Missing licence metadata: 325
 - Redistribution-rights metadata present: 0
 - Redistribution-rights status determined: 0
 - Redistribution-rights status undetermined: 0
-- Missing redistribution-rights metadata: 411
+- Missing redistribution-rights metadata: 430
 - Permission inference: NOT_ASSESSED
 - Known version/edition metadata: 3
-- Missing version/edition metadata: 408
-- Missing retrieval/access date: 258
+- Missing version/edition metadata: 427
+- Missing retrieval/access date: 276
 - Sources with invalid external links: 0
 - Sources with local target problems: 0
-- Unresolved source IDs: 41 (143 mentions in 79 groups)
+- Unresolved source IDs: 13 (17 mentions in 15 groups)
 - Duplicate DOI groups: 2 (0 without complete justification)
-- Duplicate title groups: 7
+- Duplicate title groups: 8
 - Parse issues: 0
 
 Navigation groups combine repeated references in one file for a given source. Mentions include intake records and documentation. They do not measure the number of scientific claims.
@@ -34,16 +34,16 @@ Navigation groups combine repeated references in one file for a given source. Me
 
 | Field | Present | Missing | Coverage |
 |---|---:|---:|---:|
-| title | 409 | 2 | 99.51% |
-| creators | 351 | 60 | 85.4% |
-| publication_date | 108 | 303 | 26.28% |
-| source_type | 401 | 10 | 97.57% |
-| locator | 234 | 177 | 56.93% |
-| retrieval_or_access_date | 153 | 258 | 37.23% |
-| licence_metadata | 105 | 306 | 25.55% |
-| redistribution_rights_metadata | 0 | 411 | 0% |
-| version_or_edition | 3 | 408 | 0.73% |
+| title | 428 | 2 | 99.53% |
+| creators | 365 | 65 | 84.88% |
+| publication_date | 119 | 311 | 27.67% |
+| source_type | 420 | 10 | 97.67% |
+| locator | 243 | 187 | 56.51% |
+| retrieval_or_access_date | 154 | 276 | 35.81% |
+| licence_metadata | 105 | 325 | 24.42% |
+| redistribution_rights_metadata | 0 | 430 | 0% |
+| version_or_edition | 3 | 427 | 0.7% |
 
 Machine-readable evidence: [`data/quality/provenance-coverage.json`](../../data/quality/provenance-coverage.json).
 
-Baseline note: source navigation is generated from the current repository at `data/indexes/source-navigation.json` (SHA-256 `dc790194e6f5e1b15ef230de152f1cd941cfd53eb65186bacbeeda6af90122b6`). External destinations were not live-checked.
+Baseline note: source navigation is generated from the current repository at `data/indexes/source-navigation.json` (SHA-256 `1eeb5c7224f2689f8185bb2978bf8fa434b2ca75093244943044eacc4cca9656`). External destinations were not live-checked.
