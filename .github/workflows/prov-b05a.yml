@@ -24,6 +24,20 @@ jobs:
           gzip -t /tmp/b05-payload.tgz
           tar -xzf /tmp/b05-payload.tgz -C .
           python3 .github/apply_b05a.py
+          python3 - <<'PY'
+          import pathlib
+          for path, marker in [('CHANGELOG.md', '## 31 December 2026 — MAT-B05-A'), ('docs/IMPLEMENTATION-LEDGER.md', '## 2026-12-31 — MAT-B05-A')]:
+              p = pathlib.Path(path)
+              t = p.read_text()
+              start = t.find(marker)
+              assert start >= 0, (path, marker)
+              end = t.find('\n## ', start + 1)
+              if end < 0:
+                  end = len(t)
+              section = t[start:end].replace('SRC-', 'SRC\u2011')
+              p.write_text(t[:start] + section + t[end:])
+          print('normalised new markdown source identifiers')
+          PY
           python3 -m json.tool data/quality/source-identity-reconciliation-b05a.json > /dev/null
           python3 - <<'PY'
           import hashlib, json, pathlib
