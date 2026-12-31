@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import YAML from 'yaml';
 import {Marked} from '../book/vendor/marked.mjs';
-import {sourceReferences} from './source-references.mjs';
+import {sourceReferences,canonicalizeSourceReference} from './source-references.mjs';
 import {root} from './lib.mjs';
 
 const registryPath='data/registries/sources.yaml';
@@ -19,7 +19,8 @@ const excluded=['archive','book/generated','book/data','book/vendor','data/publi
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const slash=p=>p.split(sep).join('/');
 const parser=new Marked();
-const sourceToken=/\bSRC-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*\b/g;
+const sourceToken=/\bSRC[-\u2010-\u2013][A-Za-z0-9]+(?:[-\u2010-\u2013][A-Za-z0-9]+)*\b/g;
+const administrativePaths=new Set(['CHANGELOG.md','docs/IMPLEMENTATION-LEDGER.md','MAT-ADVANCED-RESUME.md','MAT_CODEX_CONTINUATION_HANDOFF.md','docs/09-production/Source-Identity-Reconciliation.md','docs/09-production/Source-Identity-Reconciliation-B05A.md','docs/09-production/Source-Identity-Reconciliation-B06A.md','docs/09-production/Source-Identity-Recovery-B06A.md','docs/09-production/Source-Rights-Review.md','docs/09-production/Source-Rights-Followup.md','docs/09-production/NIST-ASD-Permission-Enquiry.md']);
 
 function inside(repoRoot,path){
  if(typeof path!=='string'||!path||isAbsolute(path)||/^[A-Za-z]:/.test(path))return null;
@@ -100,11 +101,17 @@ export function buildSourceNavigation({repoRoot=root,files=navigationFiles(repoR
   if(canonical.has(alias)||aliases.has(alias))throw new Error('Ambiguous source alias: '+alias);
   aliases.set(alias,source.source_id);
  }
- const unresolved=[],patterns=[],links=[],issues=[],inputs=[];
+ const unresolved=[],patterns=[],links=[],issues=[],inputs=[],administrativeReferences=[];
  const add=(reference,usage)=>{
-  const entry=canonical.get(reference)||canonical.get(aliases.get(reference));
-  const item={...usage,reference,resolution:canonical.has(reference)?'CANONICAL':entry?'ALIAS':'UNRESOLVED'};
-  if(entry)entry.usages.push(item);else unresolved.push({...item,source_id:reference});
+  const canonicalReference=canonicalizeSourceReference(reference);
+  if(/-SRC-/.test(canonicalReference))return;
+  if(canonicalReference!==reference&&administrativePaths.has(usage.path)){
+   administrativeReferences.push({...usage,reference:canonicalReference,original_reference:reference,classification:'ADMINISTRATIVE-REFERENCE'});
+   return;
+  }
+  const entry=canonical.get(canonicalReference)||canonical.get(aliases.get(canonicalReference));
+  const item={...usage,reference:canonicalReference,resolution:canonical.has(canonicalReference)?'CANONICAL':entry?'ALIAS':'UNRESOLVED'};
+  if(entry)entry.usages.push(item);else unresolved.push({...item,source_id:canonicalReference});
  };
  for(const path of [...new Set(files)].sort()){
   const safe=inside(repoRoot,path);
@@ -142,7 +149,7 @@ export function buildSourceNavigation({repoRoot=root,files=navigationFiles(repoR
    sources_without_any_destination:count(s=>!s.external_links.some(l=>l.status==='REGISTERED-NOT-LIVE-CHECKED')&&!s.local_links.some(l=>l.status==='PRESENT')),
    sources_without_retrieval_metadata:count(s=>!s.registry_metadata.retrieved&&!s.registry_metadata.dated_extractions?.some(e=>e.retrieved)),
    sources_without_license_metadata:count(s=>!s.registry_metadata.license&&!s.registry_metadata.licence),missing_local_targets:missingLocal.length,document_link_occurrences:links.length,missing_document_targets:missingDocument.length,parse_errors:issues.length},
-  sources,unresolved_references:unresolved,reference_patterns:patterns,document_links:links,missing_local_targets:missingLocal,missing_document_targets:missingDocument,issues,inputs};
+  sources,unresolved_references:unresolved,reference_patterns:patterns,administrative_references:administrativeReferences,document_links:links,missing_local_targets:missingLocal,missing_document_targets:missingDocument,issues,inputs};
 }
 
 export function compactSourceNavigation(report){

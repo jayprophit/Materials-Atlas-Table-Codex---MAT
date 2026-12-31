@@ -3,6 +3,10 @@
 Tooling-only ledger. Scientific content is tracked by its own records;
 this file tracks project-management/build artifacts only.
 
+## 2026-12-31 — MAT-B06-A recovery routes and MAT-NAV-F001
+
+Attempted historical recovery for the 13 remaining unresolved identifiers (SRC‑000288–000299 and SRC‑000423) across Genesis additions, archive transcripts, bibliography/batch intake, registry, GitHub search and governance documents. No definitions recovered; identifiers preserved. Implemented MAT-NAV-F001: source references canonicalise Unicode hyphen variants, governance-document non-ASCII references are separately classified, and regression tests cover normalisation and count stability. No scientific values, rights or permissions changed; additional expenditure £0.
+
 ## 2026-12-31 — MAT-B05-A recovered source reconciliation
 
 Reconciled all 21 recovered Neon historical bibliography definitions and 7 historical alias identifiers. Registered 19 distinct canonical historical sources, linked SRC‑000195/SRC‑NE-006 as aliases of SRC‑000320 and SRC‑000213 as an alias of SRC‑000196, retained SRC‑000212 as a separate same-work accession relative to SRC‑000192, and preserved existing source relationships. Remaining queue is 13 identifiers (SRC‑000288 through SRC‑000299 and SRC‑000423), 17 unresolved mentions and 15 groups. No scientific values, permissions, rights, external contacts or deletions; additional expenditure £0.

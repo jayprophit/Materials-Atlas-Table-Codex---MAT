@@ -6,6 +6,12 @@ All significant changes to the Materials Atlas Table Codex are recorded here.
 
 # Unreleased
 
+## 31 December 2026 — MAT-B06-A recovery routes and MAT-NAV-F001
+
+- Recorded attempted historical recovery routes for all 13 remaining unresolved identifiers; no original definitions were recovered and none were invented.
+- Hardened source-reference parsing for Unicode hyphen variants and added explicit administrative-reference classification for governance documents.
+- Added regression tests for canonical identifier normalisation and scientific/administrative reference separation.
+
 ## 31 December 2026 — MAT-B05-A recovered source reconciliation
 
 - Reconciled all 21 recovered historical Neon bibliography definitions: 19 registered as canonical sources, 2 linked as historical aliases, and 7 explicit historical alias identifiers resolved.

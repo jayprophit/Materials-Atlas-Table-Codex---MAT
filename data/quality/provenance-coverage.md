@@ -5,7 +5,7 @@ This read-only audit summarises provenance metadata coverage in the generated so
 - Registered sources: 430
 - Cited sources: 430
 - Uncited sources: 0
-- Resolved navigation mentions: 92036 in 4862 groups
+- Resolved navigation mentions: 92019 in 4849 groups
 - Complete provenance band: 0
 - Partial provenance band: 196
 - Minimal provenance band: 234
@@ -23,7 +23,7 @@ This read-only audit summarises provenance metadata coverage in the generated so
 - Missing retrieval/access date: 276
 - Sources with invalid external links: 0
 - Sources with local target problems: 0
-- Unresolved source IDs: 13 (17 mentions in 15 groups)
+- Unresolved source IDs: 14 (18 mentions in 16 groups)
 - Duplicate DOI groups: 2 (0 without complete justification)
 - Duplicate title groups: 8
 - Parse issues: 0
@@ -46,4 +46,4 @@ Navigation groups combine repeated references in one file for a given source. Me
 
 Machine-readable evidence: [`data/quality/provenance-coverage.json`](../../data/quality/provenance-coverage.json).
 
-Baseline note: source navigation is generated from the current repository at `data/indexes/source-navigation.json` (SHA-256 `1eeb5c7224f2689f8185bb2978bf8fa434b2ca75093244943044eacc4cca9656`). External destinations were not live-checked.
+Baseline note: source navigation is generated from the current repository at `data/indexes/source-navigation.json` (SHA-256 `9831d6ea32d61ac856b3533855826e7d39be7368ee4c082ad714280038875fb1`). External destinations were not live-checked.
