@@ -3,6 +3,10 @@
 Tooling-only ledger. Scientific content is tracked by its own records;
 this file tracks project-management/build artifacts only.
 
+## 2026-12-31 — MAT-B04 initial source identity reconciliation
+
+Recovered SRC‑000191 from the historical bibliography as a distinct canonical NIST Neon atomic-weights source, with SRC‑NE‑002 as its explicit alias. Recorded SRC‑000198 as an alias of SRC‑000008 after matching DOI, title and authors against the existing NUBASE2020 record; retained the existing registered accessions SRC‑000223, SRC‑000254 and SRC‑000278 unchanged. Added `scripts/build-source-identity-candidates.mjs` and a candidate-only JSON report for exact DOI and normalized-title leads; candidate matching never auto-merges identities. Remaining queue: 41 identifiers, 143 unresolved mentions and 79 groups. No scientific values, permissions, source deletions or external contacts; additional expenditure £0.
+
 ## 2026-12-30 — MAT-B03A source-rights follow-up and permission-enquiry draft
 
 Recorded NIST SRD general terms (reproduction, storage and transmission require prior permission; separate distributor and software-developer agreements), AME2020 and NUBASE2020 publication and computational-use evidence, IAEA NRDC conversion evidence, and AMDC file hash checks. Draft NIST permission enquiry prepared but not sent; no permission granted. ANL returned HTTP 403 and NDS3 failed TLS hostname validation; neither was bypassed. Post-merge runs 52852820534 and 52852820446 succeeded. Registry, accessions and baseline navigation counts preserved.

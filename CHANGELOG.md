@@ -6,6 +6,13 @@ All significant changes to the Materials Atlas Table Codex are recorded here.
 
 # Unreleased
 
+## 31 December 2026 — MAT-B04 initial source identity reconciliation
+
+- Recovered SRC‑000191 as a distinct canonical NIST Neon atomic-weights source and recorded SRC‑NE‑002 as its historical alias.
+- Recorded SRC‑000198 as an alias of the existing NUBASE2020 work SRC‑000008; retained SRC‑000223, SRC‑000254 and SRC‑000278 unchanged.
+- Added a candidate-only source identity engine and committed candidate report. Unresolved source identifiers reduced from 44 to 41; unresolved mentions reduced from 195 to 143.
+- No scientific values, permissions or historical evidence were changed or invented.
+
 ## 30 December 2026 — source rights follow-up and blocker remediation
 
 - Recorded NIST Standard Reference Data terms and restrictions, the draft permission enquiry to data@nist.gov, and confirmation that no permission has been granted.
