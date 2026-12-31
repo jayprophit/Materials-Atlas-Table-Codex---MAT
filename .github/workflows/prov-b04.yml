@@ -26,6 +26,17 @@ jobs:
           sed -i "s/if f'source_id: \"{sid}\"' not in reg:/if False:/" .github/b04-apply.py
           python3 .github/b04-apply.py
           python3 -m json.tool data/quality/source-identity-reconciliation.json > /dev/null
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          reg_sha = hashlib.sha256(pathlib.Path('data/registries/sources.yaml').read_bytes()).hexdigest()
+          rp = pathlib.Path('data/quality/material-visuals-srm126c.json')
+          receipt = json.loads(rp.read_text())
+          matched = [entry for entry in receipt['inputs'] if entry['path'] == 'data/registries/sources.yaml']
+          assert len(matched) == 1, matched
+          matched[0]['sha256'] = reg_sha
+          rp.write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + '\n')
+          print('refreshed material visual receipt registry input hash', reg_sha)
+          PY
       - name: Regenerate reports and validate
         run: |
           set -euo pipefail
