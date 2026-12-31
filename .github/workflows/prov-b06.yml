@@ -24,6 +24,18 @@ jobs:
           gzip -t /tmp/b06-payload.tgz
           tar -xzf /tmp/b06-payload.tgz -C .
           python3 .github/apply_b06.py
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('scripts/source-references.mjs')
+          t = p.read_text()
+          t = t.replace("return /^SRC-[A-Za-z0-9-]+$/.test(canonicalizeSourceReference(value));", "const canonical=canonicalizeSourceReference(value); return /^SRC-[A-Za-z0-9-]+$/.test(canonical)&&!/-SRC-/.test(canonical);")
+          p.write_text(t)
+          q = pathlib.Path('scripts/build-source-navigation.mjs')
+          t = q.read_text()
+          t = t.replace("  const canonicalReference=canonicalizeSourceReference(reference);\n", "  const canonicalReference=canonicalizeSourceReference(reference);\n  if(/-SRC-/.test(canonicalReference))return;\n", 1)
+          q.write_text(t)
+          print('guarded range-form identifiers')
+          PY
           python3 -m json.tool data/quality/source-identity-recovery-b06a.json > /dev/null
           python3 - <<'PY'
           import hashlib, json, pathlib
