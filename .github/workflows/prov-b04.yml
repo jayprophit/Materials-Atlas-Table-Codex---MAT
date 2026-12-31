@@ -35,7 +35,13 @@ jobs:
           assert len(matched) == 1, matched
           matched[0]['sha256'] = reg_sha
           rp.write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + '\n')
-          print('refreshed material visual receipt registry input hash', reg_sha)
+          mp = pathlib.Path('data/quality/mat-update-intake.json')
+          intake = json.loads(mp.read_text())
+          mmatched = [entry for entry in intake['inputs'] if entry['path'] == 'data/registries/sources.yaml']
+          assert len(mmatched) == 1, mmatched
+          mmatched[0]['sha256'] = reg_sha
+          mp.write_text(json.dumps(intake, indent=2, ensure_ascii=False) + '\n')
+          print('refreshed material visual and mat-update registry input hashes', reg_sha)
           PY
       - name: Regenerate reports and validate
         run: |
